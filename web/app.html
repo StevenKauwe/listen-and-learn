@@ -1,7 +1,6 @@
 <title>Listen &amp; Learn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito:wght@600;800&display=swap">
 <style>
 /* Layout: a nursery wall; every control is a painted wooden toy with real depth.
    Portrait and landscape keep controls in the top bar, leaving the rest for answers. */
@@ -348,5 +347,12 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 <div id="sheet" hidden><div class="sheet" role="dialog" aria-label="Grown-up settings" id="sheet-body"></div></div>
 <script type="module">
 import init from "./listen_web.js";
+// A parser-inserted stylesheet would delay both the first paint and this
+// module until the optional font server responded. Keep the built-in
+// fallback usable and start fetching the named fonts alongside the game.
+const typefaces = document.createElement("link");
+typefaces.rel = "stylesheet";
+typefaces.href = "https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Nunito:wght@600;800&display=swap";
+document.head.append(typefaces);
 init().catch(() => { document.getElementById("boot").textContent = "This page needs a newer browser."; });
 </script>
