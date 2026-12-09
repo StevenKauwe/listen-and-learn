@@ -32,18 +32,23 @@ pub fn home(show_fs: bool, ios_hint: bool) -> String {
         r#"<span class="knob-space"></span>"#.to_string()
     };
     let mut tiles = String::new();
+    let mut extra = String::new();
     for (i, g) in ALL.iter().enumerate() {
-        tiles.push_str(&format!(
-            r#"<button class="tile toy" data-t="{}" style="--tile:var(--t-{slug})" aria-label="{title}"><span class="pic">{}</span><span class="cap">{title}</span></button>"#,
+        let slug = g.slug();
+        let caption = short_title(slug, g.title());
+        let optional = slug == "tunes";
+        let label = if optional { g.title() } else { caption };
+        let class = if optional { " tile-tunes" } else { "" };
+        let dest = if optional { &mut extra } else { &mut tiles };
+        dest.push_str(&format!(
+            r#"<button class="tile toy{class}" data-t="{}" style="--tile:var(--t-{slug})" aria-label="{label}"><span class="pic">{}</span><span class="cap">{caption}</span></button>"#,
             T_TILE as usize + i,
-            art::tile(g.slug()),
-            slug = g.slug(),
-            title = short_title(g.slug(), g.title()),
+            art::tile(slug),
         ));
     }
     format!(
         r#"<div class="screen home"><header class="top">{fs}<h1 class="brand">Listen <i>&amp;</i> Learn</h1>{gear}</header>
-<main class="shelf">{tiles}</main>{hint}</div>"#,
+<main class="shelf">{tiles}</main>{extra}{hint}</div>"#,
         gear = knob_hold("gear", "Grown-ups: hold for settings", art::GEAR),
         hint = if ios_hint {
             r#"<p class="ios-hint">For full screen on iPhone: Share, then Add to Home Screen.</p>"#
@@ -56,6 +61,7 @@ pub fn home(show_fs: bool, ios_hint: bool) -> String {
 fn short_title(slug: &str, title: &'static str) -> &'static str {
     match slug {
         "twins" => "Same?",
+        "tunes" => "Tune match",
         "loud" => "Quiet or Loud",
         "tempo" => "Slow or Fast",
         "who" => "Who's singing?",
@@ -92,10 +98,21 @@ pub fn game(g: &dyn Game, targets: &[u8]) -> String {
         ),
         slug => {
             let (a, b) = art::duo(slug);
+            let pick = |id: u8, picture: &str| {
+                let label = pick_label(slug, id);
+                let cap = if slug == "tunes" {
+                    format!(r#"<span class="tune-label">{label}</span>"#)
+                } else {
+                    String::new()
+                };
+                format!(
+                    r#"<button class="pick p{id} toy" data-t="{id}" aria-label="{label}">{picture}{cap}</button>"#
+                )
+            };
             format!(
-                r#"<div class="duo duo-{slug}"><button class="pick p0 toy" data-t="0" aria-label="{}">{a}</button><button class="pick p1 toy" data-t="1" aria-label="{}">{b}</button></div>"#,
-                pick_label(slug, 0),
-                pick_label(slug, 1)
+                r#"<div class="duo duo-{slug}">{}{}</div>"#,
+                pick(0, &a),
+                pick(1, &b)
             )
         }
     };
@@ -131,6 +148,8 @@ fn pick_label(slug: &str, t: u8) -> &'static str {
         ("birdfish", 0) => "Bird, high",
         ("birdfish", _) => "Fish, low",
         ("twins", 0) => "Same",
+        ("tunes", 0) => "Same tune",
+        ("tunes", _) => "Different tune",
         ("twins", _) => "Different",
         ("stairs", 0) => "Up",
         ("stairs", _) => "Down",

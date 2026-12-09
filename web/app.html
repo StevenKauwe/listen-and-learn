@@ -13,7 +13,7 @@
   --do: #E5493A; --re: #F28A2E; --mi: #F4C430; --fa: #55AD4F; --sol: #3E7FD6; --la: #8C5BC8; --ti: #EC74A9;
   --t-notes: #FFD9BD; --t-birdfish: #BFE3F2; --t-twins: #FBE7A1; --t-stairs: #D3E8BC;
   --t-echo: #DCCFF2; --t-tempo: #F8D0C8; --t-loud: #CFDAE8; --t-play: #EFD3A8;
-  --t-who: #F6D6E6; --t-drum: #F3C9A6;
+  --t-who: #F6D6E6; --t-drum: #F3C9A6; --t-tunes: #D7CCED;
   --sky-1: #93CDEB; --sky-2: #DDF1FA; --sea-1: #4A9AD0; --sea-2: #2A679E;
   --font-display: "Grandstander", "Fredoka", "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif;
   --font-body: "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
@@ -82,7 +82,7 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .brand i { font-style: normal; color: var(--do); }
 
 /* ---------- home: the toy shelf ---------- */
-.screen.home { grid-template-rows: auto minmax(0, 1fr) auto; }
+.screen.home { grid-template-rows: auto minmax(0, 1fr) auto auto; }
 .shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 14px 14px; min-height: 0; padding-bottom: 6px; }
 .toy { filter: var(--toy-filter); }
 .tile {
@@ -97,6 +97,8 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .tile .cap { font: 800 clamp(.82rem, 3.6vw, 1rem)/1.1 var(--font-display); color: var(--ink); opacity: .78; white-space: nowrap; }
 .tile.down, .tile.chosen { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255,255,255,.5), 0 2px 0 var(--side), 0 4px 8px var(--shadow); }
 .tile.chosen .pic svg { animation: hop .45s ease-out; }
+.tile-tunes { min-height: 44px; flex-direction: row; justify-content: center; gap: 6px; padding: 3px 12px 4px; }
+.tile-tunes .pic { flex: none; width: 46px; height: 37px; }
 .ios-hint { margin: 0; text-align: center; font: 600 .8rem/1.3 var(--font-body); color: var(--fg-soft); }
 
 /* ---------- game screen ---------- */
@@ -169,6 +171,10 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 .pick.yay .art { animation: hop .7s ease-out; }
 .pick.glow { animation: glow-pick 1.8s ease-in-out infinite; }
 .duo-twins .p0 { --pc: var(--t-twins); } .duo-twins .p1 { --pc: #CDE9D9; }
+.duo-tunes .p0 { --pc: var(--t-tunes); } .duo-tunes .p1 { --pc: #F4DBB7; }
+.duo-tunes .pick { grid-template-rows: minmax(0, 1fr) auto; padding-bottom: 12px; }
+.tune-label { font: 800 clamp(1rem, 4vw, 1.5rem)/1.1 var(--font-display); color: var(--ink); }
+.g-tunes .msg { font-size: clamp(1rem, 4.75vw, 1.75rem); }
 .duo-stairs .p0 { --pc: var(--t-stairs); } .duo-stairs .p1 { --pc: #F6DCC4; }
 .duo-tempo .p0 { --pc: #D7EBC3; } .duo-tempo .p1 { --pc: var(--t-tempo); }
 .duo-loud .p0 { --pc: var(--t-echo); } .duo-loud .p1 { --pc: var(--t-loud); }

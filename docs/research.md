@@ -100,7 +100,20 @@ read. Anything marked **not verified** is a design inference.
 | Echo | melodic memory | short patterns; Gordon's pattern focus [22]; sol–mi first [21] | 2+ with lights | 2: sol mi, 2 notes · 3: + la, 2–3 notes · 4: do mi sol la, 3 · 5+: up to 4 notes |
 | Up or Down | contour | direction at 4 st is hard even at 5 [1]; contour labels are hard [2] | 3+ (playable at 2) | 2: octave arpeggio · 3: + do mi sol · 4: + five steps · 5+: down to three 2-st steps |
 | Same or Different | change detection | detecting a change is easier than naming its direction [1] | 3+ (the idea of "same" at 2: **not verified**) | 2: octave · 3: → fifth · 4: → fourth · 5+: fifth → whole step |
+| Tune match | same/different melody judgments | matched-rhythm pitch-contour discrimination in Creel, Exp. 2B [2] | optional; adult-guided at 2–3 | 2–3: octave gap in the middle · 4: up to a fifth · 5+: up to a major third |
 | Free play | exploration | contingency: every touch sounds; pentatonic so any order is pleasant | 2+ | 2–3: six bars · 4+: eight; five notes at once at every age |
+
+**Tune match.** In Creel [2], Exp. 2B, 24 additional children judged
+same versus different melodies. Mean discrimination accuracy was about
+70% even when the rhythms matched. This motivates asking whether two
+phrases match instead of assigning a direction or character. Her
+melodies could differ at their first and last notes; here both phrases
+have identical endpoints and pitch inventories, and either middle-note
+order can occur in either phrase under either answer. This is a design
+extension, not a replication or evidence of learning gains from the app,
+particularly for two-year-olds. The timing, ages and pitch rungs are
+playability choices, not validated thresholds. Use shown answers when
+helpful; calibration defaults are optional, not assessments.
 
 Drum along's streak is off below 4: about a quarter of 3–5-year-olds
 keep neither a 400 nor a 600 ms beat [16], so a count would mostly show
@@ -154,7 +167,7 @@ recordings). Measured: every rendered name's spectral peak is within
    1759–1763. Full text.
 2. Creel (2016). Ups and downs in auditory development: preschoolers'
    sensitivity to pitch contour and timbre. *Cognitive Science* 40,
-   373–403. Abstract.
+   373–403. [Full text, especially Experiment 2B](https://doi.org/10.1111/cogs.12237).
 3. Rose, Flaherty, Browning, Leibold & Buss (2018). Pure-tone frequency
    discrimination in preschoolers, young school-age children, and
    adults. *JSLHR* 61, 2440–2445. Full text.
