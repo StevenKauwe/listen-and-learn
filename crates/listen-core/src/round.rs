@@ -142,7 +142,7 @@ pub struct Round {
     streak: u32,
     struggles: u32,
     /// Same-answer run length, so a single-answer game never gives the
-    /// same answer more than three times running.
+    /// same answer more than three times running unless it opts out.
     run: (Option<u8>, u32),
 }
 
@@ -499,10 +499,10 @@ impl Round {
         self.misses = 0;
         self.step = 0;
         let k = self.knobs();
+        let cap_run = self.game.limit_answer_runs() && self.run.1 >= 3;
         for _ in 0..32 {
             let q = self.game.question(k, &mut self.rng, Some(&self.q));
-            let single = q.answer.len() == 1;
-            let fourth = single && self.run.0 == q.answer.first().copied() && self.run.1 >= 3;
+            let fourth = cap_run && q.answer.len() == 1 && self.run.0 == q.answer.first().copied();
             self.q = q;
             if !fourth {
                 break;
@@ -586,6 +586,25 @@ mod tests {
             }
             assert_eq!(r.show_left, crate::calib::SHOW_ALWAYS);
         }
+    }
+
+    #[test]
+    fn tune_pairs_are_not_rerolled_after_three_same_answers() {
+        let game = by_slug("tunes").unwrap().1;
+        let mut config = cfg("tunes", Age::Three);
+        config.auto_next = false;
+        config.set_len = 0;
+        let mut r = Round::new(game, config, 17);
+        let mut rng = Rng::new(17);
+        let mut answers = Vec::new();
+        for _ in 0..64 {
+            let draw = game.question(r.knobs(), &mut rng, None);
+            assert_eq!(r.q, draw);
+            answers.push(r.q.answer[0]);
+            hear(&mut r);
+            right(&mut r);
+        }
+        assert!(answers.windows(4).any(|w| w.iter().all(|&a| a == w[0])));
     }
 
     #[test]

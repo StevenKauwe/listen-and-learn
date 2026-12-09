@@ -79,6 +79,7 @@ jobs:
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/optional_fonts.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tap_start.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/forgiving_answers.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tune_pairs.py
       - name: Size report
         run: |
           {

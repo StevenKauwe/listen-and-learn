@@ -1193,7 +1193,9 @@ impl App {
         let (text, mood) = match r.phase {
             Phase::Ready if r.retry => ("Tap again", "soft"),
             Phase::Ready => ("Tap to play", ""),
+            Phase::Question if r.game.slug() == "tunes" => ("Listen to both…", "hush"),
             Phase::Question => ("Listen…", "hush"),
+            Phase::Awaiting if r.game.slug() == "tunes" => ("Same or different?", ""),
             Phase::Awaiting if echo => ("Your turn", ""),
             Phase::Awaiting => ("Which one?", ""),
             _ => return,
