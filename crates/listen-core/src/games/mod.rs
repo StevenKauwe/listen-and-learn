@@ -13,6 +13,7 @@ pub mod notes;
 pub mod play;
 pub mod stairs;
 pub mod tempo;
+pub mod tunes;
 pub mod twins;
 pub mod who;
 
@@ -73,6 +74,11 @@ pub trait Game: Sync {
     fn beat(&self) -> bool {
         false
     }
+    /// Limit streaks of the same correct target in single-answer games.
+    /// Games that need independently sampled answer cases may opt out.
+    fn limit_answer_runs(&self) -> bool {
+        true
+    }
     /// A right answer replays the question as its confirmation, onsets
     /// this many times closer (None: no replay). 1.0 where the timing is
     /// itself the answer.
@@ -96,6 +102,7 @@ pub static ALL: &[&dyn Game] = &[
     &who::Who,
     &drum::Drum,
     &play::Play,
+    &tunes::Tunes,
 ];
 
 pub fn by_slug(slug: &str) -> Option<(usize, &'static dyn Game)> {

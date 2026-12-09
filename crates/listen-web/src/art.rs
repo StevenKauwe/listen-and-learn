@@ -276,6 +276,23 @@ pub const STAR: &str = r##"<svg class="star" viewBox="0 0 40 40" aria-hidden="tr
 
 pub const NOTE: &str = r##"<svg viewBox="0 0 30 40" aria-hidden="true"><path class="k" fill="currentColor" d="M10 30 a6 5 0 1 1 -1 -1 V6 l14 -3 v8 l-13 3"/></svg>"##;
 
+/// Two painted little tune cards. Their shapes illustrate matching
+/// without mapping either picture to a tune in the question.
+fn tune_cards(matching: bool) -> String {
+    let mut art = String::new();
+    for (y, reverse) in [(15, false), (66, !matching)] {
+        let (low, high) = if reverse { (18, 30) } else { (30, 18) };
+        art.push_str(&format!(
+            r##"<g transform="translate(0 {y})">
+<rect class="k" fill="#FFF8EC" x="10" y="2" width="100" height="41" rx="11"/>
+<path class="k" fill="none" opacity=".75" d="M24 24 L48 {low} L72 {high} L96 24"/>
+<g class="k" stroke-width="2"><circle cx="24" cy="24" r="5" fill="#F4C430"/><circle cx="48" cy="{low}" r="5" fill="#8C5BC8"/><circle cx="72" cy="{high}" r="5" fill="#8C5BC8"/><circle cx="96" cy="24" r="5" fill="#F4C430"/></g>
+</g>"##,
+        ));
+    }
+    svg(&art)
+}
+
 /// The two pictures of a two-choice game.
 pub fn duo(slug: &str) -> (String, String) {
     match slug {
@@ -298,6 +315,7 @@ pub fn duo(slug: &str) -> (String, String) {
             )),
         ),
         "stairs" => (stairs(true), stairs(false)),
+        "tunes" => (tune_cards(true), tune_cards(false)),
         "tempo" => (svg(&turtle()), svg(&rabbit())),
         "loud" => (
             svg(&format!(
@@ -354,6 +372,7 @@ pub fn tile(slug: &str) -> String {
             chick()
         )),
         "stairs" => stairs(true),
+        "tunes" => tune_cards(true),
         "echo" => svg(&parrot()),
         "who" => svg(&format!(
             r#"<g transform="translate(-4 4) scale(.62)">{}</g><g transform="translate(46 44) scale(.6)">{}</g>"#,

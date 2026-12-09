@@ -62,6 +62,21 @@ A short tune climbs or falls; a walker climbs or descends on a right
 answer. Rungs: Do Mi Sol Do (octave), Do Mi Sol, five steps, three steps.
 Starts on G3, A3, C4 or D4. Row: up strictly rises, down strictly falls.
 
+## Same tune or different? (`#tunes`)
+
+Choose **Tune match** on the toy shelf. Tap either pad to hear two short
+tunes; when asked, pick the matching or the different pair. The top
+strip replays both; Grown-ups → More → Same tune or different? can show
+the answer on every round.
+
+Each four-note phrase starts and ends on the same note. Its two middle
+notes are the same pitches in either order. At each root the four
+ordered pairs AA, BB, AB and BA are equally eligible on every draw.
+There is no forced change after a run of one answer. The rhythm, note
+length, pause, pitches used, and bar sound match in both phrases. Rungs
+narrow the gap between the two middle pitches from octave to fifth to
+major third.
+
 ## Echo (`#echo`)
 
 Copy a short pattern on the bars, Simon-style. Beads fill in the colour
