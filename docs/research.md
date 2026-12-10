@@ -110,6 +110,18 @@ it again. The windows are the earlier judged-rung values; they are now
 measured against the beat as heard (output latency removed), which makes
 them effectively fairer, not stricter.
 
+**Play with a grown-up.** Kirschner & Tomasello [15] compared an adult,
+a visible machine and audio-only drumming with 36 children ages
+2.5–4.5. The youngest children adjusted toward a slower beat in the
+social condition, where a live partner was present. Yu, Todoriki &
+Myowa [25] distinguished trying to slow down (seen from 24 months in
+their task) from timing taps near the partner's slower beats (seen from
+30 months). Neither outcome establishes effects of this app. That's why
+the grown-up supplies the beat, the child can join freely, and their
+two drums sound independently without a timing score. A shared screen
+and its two pads are playability choices, not a replication or a test
+of a child's development.
+
 Free play allows five notes at once at every age. Two-year-olds use
 several fingers far more than 3-year-olds [11]; with one finger at a
 time, a resting finger or palm silences every other touch, which reads as
@@ -183,8 +195,9 @@ recordings). Measured: every rendered name's spectral peak is within
 14. Bobin-Bègue, Droit-Volet & Provasi (2014). *Frontiers in Psychology*
     5:1346, reporting Provasi & Bobin-Bègue (2003), *IJBD* 27, 220–231
     (the 2003 paper itself was not opened).
-15. Kirschner & Tomasello (2009). Joint drumming. *J Exp Child Psychol*
-    102, 299–314. Abstract.
+15. Kirschner & Tomasello (2009). Joint drumming: social context
+    facilitates synchronization in preschool children. *J Exp Child
+    Psychol* 102, 299–314. [Full text](https://doi.org/10.1016/j.jecp.2008.07.005).
 16. Bonacina et al. (2021). Rhythm, reading, and sound processing in the
     brain in preschool children. *npj Science of Learning* 6:20. Full
     text.
@@ -205,3 +218,7 @@ recordings). Measured: every rendered name's spectral peak is within
 24. Hillenbrand, Getty, Clark & Wheeler (1995). *JASA* 97, 3099–3111;
     steady-state data as distributed in the R package phonTools (`h95`),
     child means computed here.
+25. Yu, Todoriki & Myowa (2022). From spontaneous rhythmic engagement
+    to joint drumming: a gradual development of flexible coordination
+    at approximately 24 months of age. *Front Psychol* 13, 907834.
+    [Full text](https://doi.org/10.3389/fpsyg.2022.907834).

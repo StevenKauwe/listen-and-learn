@@ -255,11 +255,16 @@ pub fn bear() -> String {
 
 /// The child's drum.
 pub fn drum() -> String {
-    r##"<g class="drumkit"><path class="k" fill="#E5493A" d="M14 44 V88 Q60 112 106 88 V44Z"/>
+    colored_drum("#E5493A")
+}
+
+fn colored_drum(color: &str) -> String {
+    format!(
+        r##"<g class="drumkit"><path class="k" fill="{color}" d="M14 44 V88 Q60 112 106 88 V44Z"/>
 <path class="k" fill="none" stroke="#FFF8EC" stroke-width="4" d="M20 50 L40 96 L60 54 L80 96 L100 50"/>
 <ellipse class="k" fill="#FFF3DE" cx="60" cy="44" rx="46" ry="16"/>
 <ellipse fill="none" stroke="#E8D6BA" stroke-width="3" cx="60" cy="44" rx="30" ry="9"/></g>"##
-        .to_string()
+    )
 }
 
 pub const HOUSE: &str = r##"<svg class="ico" viewBox="0 0 60 60" aria-hidden="true"><path class="k" fill="#FFF8EC" d="M12 30 L30 14 L48 30 V48 H12Z"/><path class="k" fill="#E5493A" d="M25 48 V37 h10 v11"/></svg>"##;
@@ -321,6 +326,10 @@ pub fn bear_svg() -> String {
 
 pub fn drum_svg() -> String {
     svg(&drum())
+}
+
+pub fn grown_up_drum_svg() -> String {
+    svg(&colored_drum("#437CB5"))
 }
 
 /// The pictures of Who's singing?, by target id.

@@ -2,6 +2,7 @@
 //! screen change, and the wasm stays small.
 
 use crate::art;
+use listen_core::games::drum::{BEAR, DRUM};
 use listen_core::music::SCALE;
 use listen_core::settings::NOTES_AT_ONCE;
 use listen_core::{Age, Game, Settings, ALL};
@@ -65,7 +66,7 @@ fn short_title(slug: &str, title: &'static str) -> &'static str {
     }
 }
 
-pub fn game(g: &dyn Game, targets: &[u8]) -> String {
+pub fn game(g: &dyn Game, targets: &[u8], duet: bool) -> String {
     let stage = match g.slug() {
         "notes" | "play" => xylo(targets),
         "echo" => format!(
@@ -85,6 +86,14 @@ pub fn game(g: &dyn Game, targets: &[u8]) -> String {
                 .collect();
             format!(r#"<div class="duo who n{}">{picks}</div>"#, targets.len())
         }
+        "drum" if duet => format!(
+            r#"<div class="duet">
+<button class="pick pad grown-up toy" data-t="{BEAR}" aria-label="Grown-up drum">{}<span class="duet-caption"><b>Grown-up drum</b><small>Start a steady beat</small></span></button>
+<button class="pick pad toy" data-t="{DRUM}" aria-label="Your drum">{}<span class="duet-caption"><b>Your drum</b><small>Join when you like</small></span></button>
+</div>"#,
+            art::grown_up_drum_svg(),
+            art::drum_svg()
+        ),
         "drum" => format!(
             r#"<div class="drumming"><div class="streak" id="streak" aria-live="off"></div><button class="bear-wrap" data-t="1" aria-label="Start drum along">{}</button><button class="pick pad toy" data-t="0" aria-label="Drum">{}</button></div>"#,
             art::bear_svg(),
@@ -99,8 +108,10 @@ pub fn game(g: &dyn Game, targets: &[u8]) -> String {
             )
         }
     };
-    let free = if g.free() { " free" } else { "" };
-    let status = if g.free() {
+    let free = if g.free() || duet { " free" } else { "" };
+    let status = if duet {
+        r#"<div class="status"><span class="msg" id="msg">Drum together</span></div>"#.to_string()
+    } else if g.free() {
         r#"<div class="status"><span class="msg" id="msg" aria-live="polite">Play!</span></div>"#
             .to_string()
     } else {
@@ -315,7 +326,7 @@ fn game_panel(s: &Settings, i: usize) -> String {
     if g.slug() == "drum" {
         body.push_str(&tog(
             "tog:streak",
-            "Count beats in a row (a miss just starts again)",
+            "Count beats with the bear (a miss just starts again)",
             s.streak,
         ));
     }
@@ -344,6 +355,14 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
         } else {
             String::new()
         };
+        let drum_mode = if current.is_some_and(|i| ALL[i].beat()) {
+            format!(
+                r#"<section><h3>Drum along</h3>{}<p class="blurb">Two drums, one for each player. No bear beat or score.</p></section>"#,
+                tog("tog:drum_together", "Play with a grown-up", s.drum_together)
+            )
+        } else {
+            String::new()
+        };
         return format!(
             r#"<div class="sheet-head"><h2>Grown-ups</h2>{done}</div>
 <div class="sheet-scroll">
@@ -351,6 +370,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
 <section><h3>Sound</h3>
 <label class="slider" for="s-volume"><span>Volume</span><input id="s-volume" type="range" min="0" max="100" step="5" value="{vol}"><output id="o-volume">{vol}%</output></label>
 {sing}{cheer}</section>
+{drum_mode}
 <button class="more" data-act="more"><span>More settings<small>Every game, hints, sounds, sets</small>{note}</span><i>›</i></button>
 <section class="fine"><p>Hold the house for 1.5 seconds to go home. Hold the gear for 2 seconds to open this sheet. Settings stay on this device.</p>
 <button class="reset" data-act="reset" id="reset">Reset settings</button></section>
