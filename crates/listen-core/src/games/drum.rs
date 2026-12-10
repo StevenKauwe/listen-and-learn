@@ -4,11 +4,9 @@
 //! row that land near the bear's beat; a drum between beats only starts
 //! the count again, silently.
 //!
-//! Children synchronise best with a (here: animated) partner and near
-//! their own spontaneous tempo of about 400–500 ms (Kirschner & Tomasello
-//! 2009; Provasi & Bobin-Bègue 2003, as reported in Bobin-Bègue et al.
-//! 2014). Many 3–5-year-olds cannot yet keep a beat (Bonacina et al. 2021),
-//! so nothing here is ever "wrong".
+//! In the optional duet, the grown-up is the live partner. The app only
+//! sounds the drums under their hands: no automatic beat or score. The
+//! child can listen or join in when ready. See docs/research.md.
 
 use super::{Game, Knobs, Question};
 use crate::music::{Sound, Tone, Voice};
@@ -16,7 +14,7 @@ use crate::rng::Rng;
 
 pub struct Drum;
 
-/// The drum the child plays; the bear is target 1 (never touchable).
+/// In solo mode, the child's drum and the bear that supplies the beat.
 pub const DRUM: u8 = 0;
 pub const BEAR: u8 = 1;
 
@@ -194,6 +192,45 @@ pub fn drum_sound() -> Sound {
     Sound::of(vec![Tone::bar(57, 0.0, 0.3).voiced(Voice::Drum)])
 }
 
+/// Each pad is its own instrument in the duet. The usual bear's place
+/// belongs to the grown-up; it is not a start button in this mode.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DuetPad {
+    Child,
+    GrownUp,
+}
+
+impl DuetPad {
+    pub fn from_target(target: u8) -> Option<Self> {
+        match target {
+            DRUM => Some(Self::Child),
+            BEAR => Some(Self::GrownUp),
+            _ => None,
+        }
+    }
+}
+
+/// Damp a double tap from one hand on the same pad, without ever damping
+/// the other player. There is no clock, lead-in, or scoring state.
+#[derive(Default)]
+pub struct Duet {
+    last_ms: [Option<f64>; 2],
+}
+
+impl Duet {
+    pub fn hit(&mut self, pad: DuetPad, at_ms: f64) -> Option<Sound> {
+        let last = &mut self.last_ms[pad as usize];
+        if last.is_some_and(|at| at_ms - at < f64::from(SOUND_GAP) * 1000.0) {
+            return None;
+        }
+        *last = Some(at_ms);
+        Some(match pad {
+            DuetPad::Child => drum_sound(),
+            DuetPad::GrownUp => Sound::of(vec![Tone::bar(50, 0.0, 0.3).voiced(Voice::Drum)]),
+        })
+    }
+}
+
 impl Game for Drum {
     fn slug(&self) -> &'static str {
         "drum"
@@ -233,6 +270,24 @@ impl Game for Drum {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn duet_pads_ring_together_but_filter_their_own_bounces() {
+        use DuetPad::{Child, GrownUp};
+        assert_eq!(DuetPad::from_target(DRUM), Some(Child));
+        assert_eq!(DuetPad::from_target(BEAR), Some(GrownUp));
+        assert!(DuetPad::from_target(2).is_none());
+        let mut d = Duet::default();
+        let adult = d.hit(GrownUp, 1000.0).unwrap();
+        let child = d.hit(Child, 1000.0).unwrap();
+        assert_eq!(child, drum_sound());
+        assert!(adult.tones[0].midi < child.tones[0].midi);
+        assert_eq!(adult.tones[0].voice, Voice::Drum);
+        assert!(d.hit(GrownUp, 1002.0).is_none());
+        assert!(d.hit(Child, 1020.0).is_none());
+        assert!(d.hit(Child, 1041.0).is_some());
+        assert!(d.hit(GrownUp, 1041.0).is_some());
+    }
 
     fn on(r: &DrumRun, n: u32, off: f64) -> f64 {
         r.beat_time(n) + off
