@@ -30,6 +30,8 @@ pub struct Settings {
     pub notes_at_once: u8,
     /// Drum along: count on-beat drums in a row.
     pub streak: bool,
+    /// A real grown-up supplies the beat; there is no automatic beat or score.
+    pub drum_together: bool,
 }
 
 /// The "notes at once" choices in the More panel.
@@ -51,6 +53,7 @@ impl Default for Settings {
             set_len: 0,
             notes_at_once: crate::calib::NOTES_AT_ONCE,
             streak: false,
+            drum_together: false,
         };
         s.set_age(Age::Two);
         s
@@ -78,7 +81,7 @@ impl Settings {
     pub fn custom(&self, i: usize) -> bool {
         let g = ALL[i];
         let extra = match g.slug() {
-            "drum" => self.streak != self.age.streak(),
+            "drum" => self.drum_together || self.streak != self.age.streak(),
             "play" => self.notes_at_once != crate::calib::NOTES_AT_ONCE,
             _ => false,
         };
@@ -90,7 +93,10 @@ impl Settings {
         let g = ALL[i];
         self.tunes[i] = preset(self.age, g.slug()).clamped(g.steps().len());
         match g.slug() {
-            "drum" => self.streak = self.age.streak(),
+            "drum" => {
+                self.streak = self.age.streak();
+                self.drum_together = false;
+            }
             "play" => self.notes_at_once = crate::calib::NOTES_AT_ONCE,
             _ => {}
         }
@@ -143,7 +149,7 @@ impl Settings {
     /// `key=value` lines; tunes as `t.<slug>=lo,hi,show,light,glow_miss,glow_wait,replay`.
     pub fn encode(&self) -> String {
         let mut s = format!(
-            "v=2\nage={}\nvolume={}\nnote_len={}\nsing={}\nauto_next={}\ncheer={}\nset_len={}\nnotes_at_once={}\nstreak={}\n",
+            "v=2\nage={}\nvolume={}\nnote_len={}\nsing={}\nauto_next={}\ncheer={}\nset_len={}\nnotes_at_once={}\nstreak={}\ndrum_together={}\n",
             self.age.years(),
             self.volume,
             self.note_len,
@@ -153,6 +159,7 @@ impl Settings {
             self.set_len,
             self.notes_at_once,
             self.streak as u8,
+            self.drum_together as u8,
         );
         for (g, t) in ALL.iter().zip(&self.tunes) {
             s.push_str(&format!(
@@ -194,6 +201,7 @@ impl Settings {
                 "set_len" => s.set_len = v.parse().unwrap_or(s.set_len),
                 "notes_at_once" => s.notes_at_once = v.parse().unwrap_or(s.notes_at_once),
                 "streak" => s.streak = flag,
+                "drum_together" => s.drum_together = flag,
                 _ => {
                     let Some(slug) = k.strip_prefix("t.") else {
                         continue;
@@ -302,6 +310,22 @@ mod tests {
         assert!(s.custom(play));
         s.to_preset(play);
         assert!(!s.custom(play));
+    }
+
+    #[test]
+    fn drum_duet_is_opt_in_and_preserves_a_solo_streak_preference() {
+        let drum = ALL.iter().position(|g| g.slug() == "drum").unwrap();
+        let mut s = Settings::decode("v=2\nage=5\nstreak=0\n");
+        assert!(!s.drum_together);
+        assert!(!s.streak);
+        s.drum_together = true;
+        let mut back = Settings::decode(&s.encode());
+        assert_eq!(back, s);
+        back.drum_together = false;
+        assert!(!back.streak, "leaving duet keeps what the grown-up chose");
+        s.to_preset(drum);
+        assert!(!s.drum_together);
+        assert!(s.streak);
     }
 
     #[test]

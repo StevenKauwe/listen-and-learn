@@ -126,6 +126,15 @@ fades the number away; no sound, no wiggle, nothing wrong.
   starts the streak again at 1; drums closer than 0.15 s count once.
   Every 8 in a row, a few stars.
 
+### Play with a grown-up
+
+In Drum along, hold the gear and turn on **Play with a grown-up**.
+Give each player a drum. The grown-up starts a steady beat near the
+child's comfortable pace; let the child listen or join in when they
+want. Both drums can sound together. Only taps make sounds; there is
+no bear beat, streak, timing judgment, or recording. Turn the option
+off to get the same solo bear and existing streak preference back.
+
 ## Free play (`#play`)
 
 A xylophone with no questions and no wrong answers. Bars sound at contact;

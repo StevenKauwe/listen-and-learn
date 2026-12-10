@@ -219,6 +219,12 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 .streak.on { opacity: 1; transition-duration: .1s; }
 .streak .star { width: 30px; height: 30px; animation: none; }
 .streak.pop b { animation: pop .3s ease-out; }
+.duet { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; padding-bottom: 8px; }
+.duet .pick { grid-template-rows: minmax(0, 1fr) auto; padding: 0 12px 12px; }
+.duet .grown-up { --pc: #C7DFEE; }
+.duet-caption { display: grid; gap: .22rem; color: var(--ink); text-align: center; }
+.duet-caption b { font: 800 clamp(1rem, 4vw, 1.5rem)/1.05 var(--font-display); }
+.duet-caption small { font: 700 clamp(.8rem, 3.2vw, 1rem)/1 var(--font-body); }
 
 /* ---------- celebration ---------- */
 #fx { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
@@ -306,6 +312,7 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
   .who.n3 { --cols: 3; } .who.n3 .pick:first-child { grid-column: auto; }
   .drumming { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: 1fr 1.3fr; }
   .drumming .streak { grid-column: 1 / -1; }
+  .duet { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   .tile .cap { font-size: .85rem; }
 }
 
