@@ -31,8 +31,16 @@ cp -r web/icons dist/
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<script>
+  // Start the WASM request while the browser fetches the JS loader. Pass the
+  // same response to that loader; a preload hint can double-fetch in WebKit.
+  const appWasmResponse = fetch("./listen_web_bg.wasm");
+  // The loader below reports errors, even if this response comes back first.
+  appWasmResponse.catch(() => {});
+</script>
 HEAD
-  sed 's|</script>|if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});\n</script>|' web/app.html
+  sed -e 's|^init().catch|init({module_or_path: appWasmResponse}).catch|' \
+      -e 's|</script>|if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});\n</script>|' web/app.html
   printf '</html>\n'
 } > dist/index.html
 # claude.ai artifact: the host supplies the document skeleton.
