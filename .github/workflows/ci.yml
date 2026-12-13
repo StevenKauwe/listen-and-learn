@@ -77,6 +77,7 @@ jobs:
           "$RUNNER_TEMP/listen-browser/bin/pip" install playwright==1.60.0
           "$RUNNER_TEMP/listen-browser/bin/python" -m playwright install --with-deps chromium
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/startup.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/offline_cache.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/optional_fonts.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tap_start.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/forgiving_answers.py
