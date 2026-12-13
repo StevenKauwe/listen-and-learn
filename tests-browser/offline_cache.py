@@ -14,12 +14,22 @@ from playwright.async_api import async_playwright
 
 PREFIX = "/listen-and-learn"
 WASM = f"{PREFIX}/listen_web_bg.wasm"
+WORKER = f"{PREFIX}/sw.js"
 CACHE = "listen-learn-v1"
 SETTINGS = "listen-learn-settings"
 
 
 class PagesHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
+        if self.path == WORKER and self.server.replace_worker.is_set():
+            # Different script bytes force a real browser worker update.
+            revision = (Path(self.directory) / "sw.js").read_bytes() + b"\n// fixture revision 2\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(revision)))
+            self.end_headers()
+            self.wfile.write(revision)
+            return
         if self.path == WASM and self.server.wasm_outage.is_set():
             self.server.wasm_failures += 1
             self.send_error(503, "Fixture origin temporarily unavailable")
@@ -80,6 +90,34 @@ async def open_settings(page):
         await page.mouse.up()
 
 
+async def check_worker_replacement(page, server):
+    key = "/unrelated-app/offline-content.txt"
+    body = "another app's saved bytes"
+    await page.evaluate(
+        """async ([key, body]) => {
+            await (await caches.open("unrelated-app-v2")).put(key, new Response(body));
+            window.workerBeforeUpgrade = navigator.serviceWorker.controller;
+        }""",
+        [key, body],
+    )
+    server.replace_worker.set()
+    await page.evaluate("async () => { await (await navigator.serviceWorker.ready).update(); }")
+    await page.wait_for_function(
+        """navigator.serviceWorker.controller?.state === 'activated' &&
+           navigator.serviceWorker.controller !== window.workerBeforeUpgrade""",
+        timeout=10000,
+    )
+    preserved = await page.evaluate(
+        """async key => {
+            const response = await caches.match(key, {cacheName: "unrelated-app-v2"});
+            return response ? await response.text() : null;
+        }""",
+        key,
+    )
+    assert preserved == body, f"worker replacement discarded unrelated bytes: {preserved!r}"
+    print("Real worker replacement preserved the unrelated same-origin cache", flush=True)
+
+
 async def check(browser, root, server, stop_origin):
     url = f"http://127.0.0.1:{server.server_port}{PREFIX}/"
     context = await browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
@@ -96,7 +134,8 @@ async def check(browser, root, server, stop_origin):
         healthy = await context.new_page()
         assert await boot(healthy, url)
         await strike(healthy)
-        await healthy.wait_for_function("navigator.serviceWorker.controller !== null")
+        await healthy.wait_for_function("navigator.serviceWorker.controller?.state === 'activated'")
+        await check_worker_replacement(healthy, server)
         await open_settings(healthy)
         await healthy.get_by_role("button", name="4", exact=True).tap()
         await healthy.get_by_role("button", name="Done", exact=True).tap()
@@ -136,6 +175,7 @@ async def run(root):
     handler = functools.partial(PagesHandler, directory=root)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         server.wasm_outage = threading.Event()
+        server.replace_worker = threading.Event()
         server.wasm_failures = 0
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

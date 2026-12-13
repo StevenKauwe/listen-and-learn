@@ -2,8 +2,9 @@
 const C = "listen-learn-v1";
 const FILES = ["./", "index.html", "listen_web.js", "listen_web_bg.wasm", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener("activate", (e) => e.waitUntil(
-  caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+// CacheStorage is shared by every app on this origin, not scoped to this
+// worker. This release keeps the same cache name, so there's nothing to retire.
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 // Cache complete successful responses. Keep the existing opaque font
 // caching: browsers don't expose a status for those cross-origin requests.
 const usable = (r) => r && (r.status === 200 || r.type === "opaque");
