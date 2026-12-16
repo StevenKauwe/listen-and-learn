@@ -28,6 +28,8 @@ pub struct Settings {
     pub set_len: u8,
     /// Free play: how many bars may sound at once (one per finger).
     pub notes_at_once: u8,
+    /// Free play only: sing solfège instead of striking the bars.
+    pub play_voice: bool,
     /// Drum along: count on-beat drums in a row.
     pub streak: bool,
 }
@@ -50,6 +52,7 @@ impl Default for Settings {
             cheer: true,
             set_len: 0,
             notes_at_once: crate::calib::NOTES_AT_ONCE,
+            play_voice: false,
             streak: false,
         };
         s.set_age(Age::Two);
@@ -143,7 +146,7 @@ impl Settings {
     /// `key=value` lines; tunes as `t.<slug>=lo,hi,show,light,glow_miss,glow_wait,replay`.
     pub fn encode(&self) -> String {
         let mut s = format!(
-            "v=2\nage={}\nvolume={}\nnote_len={}\nsing={}\nauto_next={}\ncheer={}\nset_len={}\nnotes_at_once={}\nstreak={}\n",
+            "v=2\nage={}\nvolume={}\nnote_len={}\nsing={}\nauto_next={}\ncheer={}\nset_len={}\nnotes_at_once={}\nstreak={}\nplay_voice={}\n",
             self.age.years(),
             self.volume,
             self.note_len,
@@ -153,6 +156,7 @@ impl Settings {
             self.set_len,
             self.notes_at_once,
             self.streak as u8,
+            self.play_voice as u8,
         );
         for (g, t) in ALL.iter().zip(&self.tunes) {
             s.push_str(&format!(
@@ -194,6 +198,7 @@ impl Settings {
                 "set_len" => s.set_len = v.parse().unwrap_or(s.set_len),
                 "notes_at_once" => s.notes_at_once = v.parse().unwrap_or(s.notes_at_once),
                 "streak" => s.streak = flag,
+                "play_voice" => s.play_voice = flag,
                 _ => {
                     let Some(slug) = k.strip_prefix("t.") else {
                         continue;
@@ -268,6 +273,16 @@ mod tests {
         assert_eq!(s.volume, 0.4);
         assert_eq!(s.age, Age::Two);
         assert!(!s.custom(0));
+    }
+
+    #[test]
+    fn free_play_voice_is_independent_and_opt_in() {
+        let old = Settings::decode("v=2\nsing=1\n");
+        assert!(!old.play_voice);
+        let voice = Settings::decode("v=2\nsing=0\nplay_voice=1\n");
+        assert!(voice.play_voice);
+        assert!(!voice.sing);
+        assert_eq!(Settings::decode(&voice.encode()), voice);
     }
 
     #[test]
