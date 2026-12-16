@@ -65,7 +65,7 @@ fn short_title(slug: &str, title: &'static str) -> &'static str {
     }
 }
 
-pub fn game(g: &dyn Game, targets: &[u8]) -> String {
+pub fn game(g: &dyn Game, targets: &[u8], play_voice: bool) -> String {
     let stage = match g.slug() {
         "notes" | "play" => xylo(targets),
         "echo" => format!(
@@ -100,7 +100,12 @@ pub fn game(g: &dyn Game, targets: &[u8]) -> String {
         }
     };
     let free = if g.free() { " free" } else { "" };
-    let status = if g.free() {
+    let status = if g.slug() == "play" {
+        format!(
+            r#"<div class="play-sounds" role="group" aria-label="Free play sound"><button type="button" data-play-voice="0" aria-pressed="{}">Bells</button><button type="button" data-play-voice="1" aria-pressed="{play_voice}">Voice</button></div>"#,
+            !play_voice
+        )
+    } else if g.free() {
         r#"<div class="status"><span class="msg" id="msg" aria-live="polite">Play!</span></div>"#
             .to_string()
     } else {

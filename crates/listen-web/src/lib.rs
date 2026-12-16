@@ -8,6 +8,7 @@ mod view;
 
 use audio::Audio;
 use listen_core::games::drum::{self, DrumRun};
+use listen_core::games::play;
 use listen_core::gate::{AnswerBurst, ANSWER_QUIET_MS};
 use listen_core::music::Sound;
 use listen_core::settings::{HOLD_HOME_MS, HOLD_SETTINGS_MS, NOTE_LEN};
@@ -480,6 +481,9 @@ impl App {
             return;
         }
         let Some(el) = target_el(e) else { return };
+        if el.closest("[data-play-voice]").ok().flatten().is_some() {
+            return; // Native button click, not a bar slide.
+        }
         let (x, y) = (e.client_x() as f64, e.client_y() as f64);
         if let Some(h) = el.closest("[data-hold]").ok().flatten() {
             if self.hold.is_none() {
@@ -701,6 +705,9 @@ impl App {
         let Some(el) = self.doc.active_element() else {
             return;
         };
+        if el.has_attribute("data-play-voice") {
+            return; // Keep native button activation (including assistive clicks).
+        }
         e.prevent_default();
         if e.repeat() {
             return;
@@ -940,8 +947,13 @@ impl App {
                 .iter()
                 .any(|t| matches!(t.voice, listen_core::music::Voice::Sing(_)))
         });
+        if g.slug() == "play" && self.settings.play_voice {
+            self.warm
+                .extend(targets.iter().copied().map(play::sung_note));
+        }
         self.warm_later(self.epoch);
-        self.root.set_inner_html(&view::game(g, &targets));
+        self.root
+            .set_inner_html(&view::game(g, &targets, self.settings.play_voice));
         self.measure_bars();
         if g.beat() {
             self.set_msg("<span>Tap to play</span>", "");
@@ -1267,7 +1279,11 @@ impl App {
             return self.listen_pressed();
         }
         let k = self.settings.round_cfg(i).knobs;
-        let sound = g.answer_sound(k, id);
+        let sound = if g.slug() == "play" && self.settings.play_voice {
+            play::sung_note(id)
+        } else {
+            g.answer_sound(k, id)
+        };
         if g.beat() {
             if self.drum.is_none() {
                 self.listen_pressed();
@@ -1676,11 +1692,50 @@ impl App {
         }
     }
 
-    fn on_click(&mut self, e: &web_sys::MouseEvent) {
-        if !self.sheet_open {
+    fn set_play_voice(&mut self, i: usize, voice: bool) {
+        if self.settings.play_voice == voice {
             return;
         }
+        self.settings.play_voice = voice;
+        self.save();
+        for (id, selected) in [(0, !voice), (1, voice)] {
+            if let Ok(Some(el)) = self
+                .root
+                .query_selector(&format!(r#"[data-play-voice="{id}"]"#))
+            {
+                let _ = el.set_attribute("aria-pressed", if selected { "true" } else { "false" });
+            }
+        }
+        self.warm.clear();
+        if voice {
+            self.warm.extend(
+                ALL[i]
+                    .targets(self.settings.tunes[i].lo)
+                    .into_iter()
+                    .map(play::sung_note),
+            );
+        }
+        self.unlock_audio();
+        self.warm_later(self.epoch);
+    }
+
+    fn on_click(&mut self, e: &web_sys::MouseEvent) {
         let Some(el) = target_el(e) else { return };
+        if !self.sheet_open {
+            if let Screen::Game(i) = self.screen {
+                if ALL[i].slug() == "play" {
+                    if let Some(v) = el
+                        .closest("[data-play-voice]")
+                        .ok()
+                        .flatten()
+                        .and_then(|b| b.get_attribute("data-play-voice"))
+                    {
+                        self.set_play_voice(i, v == "1");
+                    }
+                }
+            }
+            return;
+        }
         if el.id() == "sheet" {
             return self.close_sheet(); // tap on the dimmed backdrop
         }
