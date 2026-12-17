@@ -4,7 +4,7 @@ import http.server
 import os
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 # Observe real scheduled Web Audio nodes rather than substituting mock audio.
 # At each pitch, measure normalized periodicity before delayed vibrato.
@@ -43,6 +43,67 @@ CAPTURE = """() => {
     return voice.apply(this, args);
   };
 }"""
+
+def play_page(context, url):
+    p = context.new_page()
+    p.goto(url + "#play", wait_until="domcontentloaded")
+    p.wait_for_function("document.body.dataset.route === 'play'")
+    return p
+
+
+def open_settings(p):
+    p.locator('[data-hold="gear"]').press("Enter")
+    p.locator("#sheet").wait_for(state="visible")
+
+
+def assert_preferences(browser, url):
+    # These profiles are local to the loopback test, not the caller's
+    # browser. Only persistence is at issue, not which app version is cached.
+    options = dict(viewport={"width": 390, "height": 844}, has_touch=True, service_workers="block")
+    with browser.new_context(**options) as c:
+        stale = play_page(c, url)
+        choosing = play_page(c, url)
+        choosing.get_by_role("button", name="Voice", exact=True).tap()
+        open_settings(stale)
+        slider = stale.locator("#s-volume")
+        slider.press("Home")
+        for _ in range(7):
+            slider.press("ArrowRight")
+        expect(slider).to_have_value("35")
+        stale.get_by_role("button", name="Done", exact=True).tap()
+
+        fresh = play_page(c, url)
+        expect(fresh.get_by_role("button", name="Voice", exact=True)).to_have_attribute("aria-pressed", "true")
+        open_settings(fresh)
+        expect(fresh.locator("#s-volume")).to_have_value("35")
+
+    with browser.new_context(**options) as c:
+        # This is the serialized preference from the inline-only release.
+        legacy = c.new_page()
+        legacy.add_init_script(
+            'localStorage.setItem("listen-learn-settings", "v=2\\nvolume=0.35\\nplay_voice=1\\n");'
+        )
+        legacy.goto(url + "#play", wait_until="domcontentloaded")
+        expect(legacy.get_by_role("button", name="Voice", exact=True)).to_have_attribute("aria-pressed", "true")
+        expect(play_page(c, url).get_by_role("button", name="Voice", exact=True)).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        legacy.get_by_role("button", name="Bells", exact=True).tap()
+        fresh = play_page(c, url)
+        expect(fresh.get_by_role("button", name="Bells", exact=True)).to_have_attribute("aria-pressed", "true")
+        open_settings(fresh)
+        expect(fresh.locator("#s-volume")).to_have_value("35")
+        fresh.get_by_role("button", name="Done", exact=True).tap()
+
+        fresh.get_by_role("button", name="Voice", exact=True).tap()
+        open_settings(fresh)
+        fresh.get_by_role("button", name="Reset settings", exact=True).tap()
+        fresh.get_by_role("button", name="Tap again to reset", exact=True).tap()
+        after_reset = play_page(c, url)
+        expect(after_reset.get_by_role("button", name="Bells", exact=True)).to_have_attribute("aria-pressed", "true")
+        open_settings(after_reset)
+        expect(after_reset.locator("#s-volume")).to_have_value("80")
+
 
 with http.server.ThreadingHTTPServer(
     ("127.0.0.1", 0),
@@ -128,3 +189,7 @@ with http.server.ThreadingHTTPServer(
     assert group.count() == 0
     assert page.get_attribute("body", "data-errors") in (None, "0")
     print(f"PASS {engine}: Bell/Voice, C4/C5, slide, persistence, keyboard, route isolation")
+
+    if not os.environ.get("LIVE_URL"):
+        assert_preferences(browser, url)
+        print(f"PASS {engine}: stale settings saves, inline migration, explicit Bells, and reset")

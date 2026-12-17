@@ -24,6 +24,8 @@ use web_sys::{
 };
 
 const STORE_KEY: &str = "listen-learn-settings";
+// Older tabs rewrite the shared blob and can omit (or stale-write) this field.
+const PLAY_VOICE_KEY: &str = "listen-learn-play-voice-v1";
 /// Drift that cancels an adult hold (same as the tap tolerance).
 const HOLD_SLOP: f64 = 35.0;
 
@@ -154,6 +156,31 @@ struct App {
     errors: u32,
 }
 
+fn load_settings(win: &Window) -> Settings {
+    let Ok(Some(store)) = win.local_storage() else {
+        return Settings::default();
+    };
+    let shared = store.get_item(STORE_KEY).ok().flatten();
+    let mut settings = shared.as_deref().map(Settings::decode).unwrap_or_default();
+    match store.get_item(PLAY_VOICE_KEY).ok().flatten().as_deref() {
+        Some("0") => settings.play_voice = false,
+        Some("1") => settings.play_voice = true,
+        _ => {
+            // The first release stored the choice inline. Migrate a valid
+            // saved choice; a missing field is just the default, not a choice.
+            let legacy = shared.as_deref().and_then(|text| {
+                text.lines()
+                    .rev()
+                    .find_map(|line| line.strip_prefix("play_voice="))
+            });
+            if let Some(legacy @ ("0" | "1")) = legacy {
+                let _ = store.set_item(PLAY_VOICE_KEY, legacy);
+            }
+        }
+    }
+    settings
+}
+
 #[wasm_bindgen(start)]
 pub fn start() -> Result<(), JsValue> {
     let win = web_sys::window().ok_or("no window")?;
@@ -174,13 +201,7 @@ pub fn start() -> Result<(), JsValue> {
             .flatten()
             .map(|m| m.matches())
             .unwrap_or(false);
-    let settings = win
-        .local_storage()
-        .ok()
-        .flatten()
-        .and_then(|s| s.get_item(STORE_KEY).ok().flatten())
-        .map(|t| Settings::decode(&t))
-        .unwrap_or_default();
+    let settings = load_settings(&win);
 
     let app = App {
         win: win.clone(),
@@ -1692,12 +1713,20 @@ impl App {
         }
     }
 
+    fn save_play_voice(&self, voice: bool) {
+        if let Ok(Some(s)) = self.win.local_storage() {
+            let _ = s.set_item(PLAY_VOICE_KEY, if voice { "1" } else { "0" });
+        }
+    }
+
     fn set_play_voice(&mut self, i: usize, voice: bool) {
+        // An explicit choice only writes this preference, not stale volume
+        // or other settings held by this tab.
+        self.save_play_voice(voice);
         if self.settings.play_voice == voice {
             return;
         }
         self.settings.play_voice = voice;
-        self.save();
         for (id, selected) in [(0, !voice), (1, voice)] {
             if let Ok(Some(el)) = self
                 .root
@@ -1814,6 +1843,7 @@ impl App {
                     return;
                 }
                 self.settings = Settings::default();
+                self.save_play_voice(self.settings.play_voice);
                 if let Some(a) = &self.audio {
                     a.set_volume(self.settings.volume);
                 }
