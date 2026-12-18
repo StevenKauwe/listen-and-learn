@@ -59,10 +59,11 @@ read. Anything marked **not verified** is a design inference.
   seven stages of "preparatory audiation" [22]; the age boundaries of
   those stages are **not verified**. No Orff or Jessica Grahn source on
   this age group was opened; neither is relied on.
-- **Screen time.** AAP (2016): avoid screens under 18 months except video
-  chat; 18–24 months only high-quality media, with a parent; 2–5 years at
-  most one hour a day, ideally shared [23]. Short sets follow from this.
-  The set lengths themselves (6–12 rights) are **not verified**.
+- **Digital media.** The AAP's 2026 policy emphasizes high-quality,
+  age-appropriate media, using it together with a caregiver, and
+  protecting time for sleep, reading, movement, and play [23]. Time
+  boundaries can fit each family's routine. Short sets are our design
+  choice; the set lengths (6–12 correct answers) are **not verified**.
 
 ## Design rules that follow
 
@@ -199,9 +200,11 @@ recordings). Measured: every rendered name's spectral peak is within
     happier sounds. *Frontiers in Psychology* 4:372. Abstract.
 21. Wikipedia, "Kodály method" (sequence and principles).
 22. Alliance for Active Music Making, "Edwin Gordon" resource page.
-23. AAP Council on Communications and Media (2016). Media and young
-    minds. *Pediatrics* 138(5) e20162591, as reported by Healio
-    (2016-10-21); the journal page refused access.
+23. Munzer, Parga-Belinkie, Milkovich et al. and the AAP Council on
+    Communications and Media (2026). Digital Ecosystems, Children, and
+    Adolescents: Policy Statement. *Pediatrics* 157(2): e2025075320.
+    [Policy statement](https://doi.org/10.1542/peds.2025-075320),
+    Family Recommendations and Early Childhood.
 24. Hillenbrand, Getty, Clark & Wheeler (1995). *JASA* 97, 3099–3111;
     steady-state data as distributed in the R package phonTools (`h95`),
     child means computed here.
