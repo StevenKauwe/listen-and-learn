@@ -4,8 +4,10 @@ Ear-training games for children aged 2 to 5, played on a phone: Do Re Mi
 (note names sung on their pitch), Bird or Fish (high and low), Same or
 Different, Up or Down, Echo, Turtle or Rabbit (slow and fast), Mouse or
 Elephant (quiet and loud), Who's singing? (timbre), Drum along (steady
-beat) and a free-play xylophone. In Free Play, choose Bells or Voice to hear each bar
-as a struck note or a sung Do, Re, Mi on its own pitch. One age setting calibrates every game. Pure Rust compiled to WebAssembly. No accounts, no backend, no
+beat), Tune match (compare two little tunes), and a free-play xylophone. In Free
+Play, choose Bells or Voice to hear each bar as a struck note or a sung Do, Re, Mi
+on its own pitch. One age setting calibrates every game. Pure Rust compiled to
+WebAssembly. No accounts, no backend, no
 analytics, no ads.
 
 Play: https://stevenkauwe.github.io/listen-and-learn/

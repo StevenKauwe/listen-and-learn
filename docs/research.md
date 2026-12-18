@@ -101,7 +101,20 @@ read. Anything marked **not verified** is a design inference.
 | Echo | melodic memory | short patterns; Gordon's pattern focus [22]; sol–mi first [21] | 2+ with lights | 2: sol mi, 2 notes · 3: + la, 2–3 notes · 4: do mi sol la, 3 · 5+: up to 4 notes |
 | Up or Down | contour | direction at 4 st is hard even at 5 [1]; contour labels are hard [2] | 3+ (playable at 2) | 2: octave arpeggio · 3: + do mi sol · 4: + five steps · 5+: down to three 2-st steps |
 | Same or Different | change detection | detecting a change is easier than naming its direction [1] | 3+ (the idea of "same" at 2: **not verified**) | 2: octave · 3: → fifth · 4: → fourth · 5+: fifth → whole step |
+| Tune match | same/different melody judgments | matched-rhythm pitch-contour discrimination in Creel, Exp. 2B [2] | optional; adult-guided at 2–3 | 2–3: octave gap in the middle · 4: up to a fifth · 5+: up to a major third |
 | Free play | exploration | contingency: every touch sounds; pentatonic so any order is pleasant | 2+ | 2–3: six bars · 4+: eight; five notes at once at every age |
+
+**Tune match.** In Creel [2], Exp. 2B, 24 additional children judged
+same versus different melodies. Mean discrimination accuracy was about
+70% even when the rhythms matched. This motivates asking whether two
+phrases match instead of assigning a direction or character. Her
+melodies could differ at their first and last notes; here both phrases
+have identical endpoints and pitch inventories, and either middle-note
+order can occur in either phrase under either answer. This is a design
+extension, not a replication or evidence of learning gains from the app,
+particularly for two-year-olds. The timing, ages and pitch rungs are
+playability choices, not validated thresholds. Use shown answers when
+helpful; calibration defaults are optional, not assessments.
 
 Drum along's streak is off below 4: about a quarter of 3–5-year-olds
 keep neither a 400 nor a 600 ms beat [16], so a count would mostly show
@@ -110,6 +123,18 @@ rung's window (±150 ms at 600 ms, ±90 ms at 500 ms); a miss only starts
 it again. The windows are the earlier judged-rung values; they are now
 measured against the beat as heard (output latency removed), which makes
 them effectively fairer, not stricter.
+
+**Play with a grown-up.** Kirschner & Tomasello [15] compared an adult,
+a visible machine and audio-only drumming with 36 children ages
+2.5–4.5. The youngest children adjusted toward a slower beat in the
+social condition, where a live partner was present. Yu, Todoriki &
+Myowa [25] distinguished trying to slow down (seen from 24 months in
+their task) from timing taps near the partner's slower beats (seen from
+30 months). Neither outcome establishes effects of this app. That's why
+the grown-up supplies the beat, the child can join freely, and their
+two drums sound independently without a timing score. A shared screen
+and its two pads are playability choices, not a replication or a test
+of a child's development.
 
 Free play allows five notes at once at every age. Two-year-olds use
 several fingers far more than 3-year-olds [11]; with one finger at a
@@ -155,7 +180,7 @@ recordings). Measured: every rendered name's spectral peak is within
    1759–1763. Full text.
 2. Creel (2016). Ups and downs in auditory development: preschoolers'
    sensitivity to pitch contour and timbre. *Cognitive Science* 40,
-   373–403. Abstract.
+   373–403. [Full text, especially Experiment 2B](https://doi.org/10.1111/cogs.12237).
 3. Rose, Flaherty, Browning, Leibold & Buss (2018). Pure-tone frequency
    discrimination in preschoolers, young school-age children, and
    adults. *JSLHR* 61, 2440–2445. Full text.
@@ -184,8 +209,9 @@ recordings). Measured: every rendered name's spectral peak is within
 14. Bobin-Bègue, Droit-Volet & Provasi (2014). *Frontiers in Psychology*
     5:1346, reporting Provasi & Bobin-Bègue (2003), *IJBD* 27, 220–231
     (the 2003 paper itself was not opened).
-15. Kirschner & Tomasello (2009). Joint drumming. *J Exp Child Psychol*
-    102, 299–314. Abstract.
+15. Kirschner & Tomasello (2009). Joint drumming: social context
+    facilitates synchronization in preschool children. *J Exp Child
+    Psychol* 102, 299–314. [Full text](https://doi.org/10.1016/j.jecp.2008.07.005).
 16. Bonacina et al. (2021). Rhythm, reading, and sound processing in the
     brain in preschool children. *npj Science of Learning* 6:20. Full
     text.
@@ -208,3 +234,7 @@ recordings). Measured: every rendered name's spectral peak is within
 24. Hillenbrand, Getty, Clark & Wheeler (1995). *JASA* 97, 3099–3111;
     steady-state data as distributed in the R package phonTools (`h95`),
     child means computed here.
+25. Yu, Todoriki & Myowa (2022). From spontaneous rhythmic engagement
+    to joint drumming: a gradual development of flexible coordination
+    at approximately 24 months of age. *Front Psychol* 13, 907834.
+    [Full text](https://doi.org/10.3389/fpsyg.2022.907834).

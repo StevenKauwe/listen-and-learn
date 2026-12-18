@@ -2,6 +2,7 @@
 //! screen change, and the wasm stays small.
 
 use crate::art;
+use listen_core::games::drum::{BEAR, DRUM};
 use listen_core::music::SCALE;
 use listen_core::settings::NOTES_AT_ONCE;
 use listen_core::{Age, Game, Settings, ALL};
@@ -32,18 +33,23 @@ pub fn home(show_fs: bool, ios_hint: bool) -> String {
         r#"<span class="knob-space"></span>"#.to_string()
     };
     let mut tiles = String::new();
+    let mut extra = String::new();
     for (i, g) in ALL.iter().enumerate() {
-        tiles.push_str(&format!(
-            r#"<button class="tile toy" data-t="{}" style="--tile:var(--t-{slug})" aria-label="{title}"><span class="pic">{}</span><span class="cap">{title}</span></button>"#,
+        let slug = g.slug();
+        let caption = short_title(slug, g.title());
+        let optional = slug == "tunes";
+        let label = if optional { g.title() } else { caption };
+        let class = if optional { " tile-tunes" } else { "" };
+        let dest = if optional { &mut extra } else { &mut tiles };
+        dest.push_str(&format!(
+            r#"<button class="tile toy{class}" data-t="{}" style="--tile:var(--t-{slug})" aria-label="{label}"><span class="pic">{}</span><span class="cap">{caption}</span></button>"#,
             T_TILE as usize + i,
-            art::tile(g.slug()),
-            slug = g.slug(),
-            title = short_title(g.slug(), g.title()),
+            art::tile(slug),
         ));
     }
     format!(
         r#"<div class="screen home"><header class="top">{fs}<h1 class="brand">Listen <i>&amp;</i> Learn</h1>{gear}</header>
-<main class="shelf">{tiles}</main>{hint}</div>"#,
+<main class="shelf">{tiles}</main>{extra}{hint}</div>"#,
         gear = knob_hold("gear", "Grown-ups: hold for settings", art::GEAR),
         hint = if ios_hint {
             r#"<p class="ios-hint">For full screen on iPhone: Share, then Add to Home Screen.</p>"#
@@ -56,6 +62,7 @@ pub fn home(show_fs: bool, ios_hint: bool) -> String {
 fn short_title(slug: &str, title: &'static str) -> &'static str {
     match slug {
         "twins" => "Same?",
+        "tunes" => "Tune match",
         "loud" => "Quiet or Loud",
         "tempo" => "Slow or Fast",
         "who" => "Who's singing?",
@@ -65,7 +72,7 @@ fn short_title(slug: &str, title: &'static str) -> &'static str {
     }
 }
 
-pub fn game(g: &dyn Game, targets: &[u8], play_voice: bool) -> String {
+pub fn game(g: &dyn Game, targets: &[u8], play_voice: bool, duet: bool) -> String {
     let stage = match g.slug() {
         "notes" | "play" => xylo(targets),
         "echo" => format!(
@@ -85,6 +92,14 @@ pub fn game(g: &dyn Game, targets: &[u8], play_voice: bool) -> String {
                 .collect();
             format!(r#"<div class="duo who n{}">{picks}</div>"#, targets.len())
         }
+        "drum" if duet => format!(
+            r#"<div class="duet">
+<button class="pick pad grown-up toy" data-t="{BEAR}" aria-label="Grown-up drum">{}<span class="duet-caption"><b>Grown-up drum</b><small>Start a steady beat</small></span></button>
+<button class="pick pad toy" data-t="{DRUM}" aria-label="Your drum">{}<span class="duet-caption"><b>Your drum</b><small>Join when you like</small></span></button>
+</div>"#,
+            art::grown_up_drum_svg(),
+            art::drum_svg()
+        ),
         "drum" => format!(
             r#"<div class="drumming"><div class="streak" id="streak" aria-live="off"></div><button class="bear-wrap" data-t="1" aria-label="Start drum along">{}</button><button class="pick pad toy" data-t="0" aria-label="Drum">{}</button></div>"#,
             art::bear_svg(),
@@ -92,15 +107,28 @@ pub fn game(g: &dyn Game, targets: &[u8], play_voice: bool) -> String {
         ),
         slug => {
             let (a, b) = art::duo(slug);
+            let pick = |id: u8, picture: &str| {
+                let label = pick_label(slug, id);
+                let cap = if slug == "tunes" {
+                    format!(r#"<span class="tune-label">{label}</span>"#)
+                } else {
+                    String::new()
+                };
+                format!(
+                    r#"<button class="pick p{id} toy" data-t="{id}" aria-label="{label}">{picture}{cap}</button>"#
+                )
+            };
             format!(
-                r#"<div class="duo duo-{slug}"><button class="pick p0 toy" data-t="0" aria-label="{}">{a}</button><button class="pick p1 toy" data-t="1" aria-label="{}">{b}</button></div>"#,
-                pick_label(slug, 0),
-                pick_label(slug, 1)
+                r#"<div class="duo duo-{slug}">{}{}</div>"#,
+                pick(0, &a),
+                pick(1, &b)
             )
         }
     };
-    let free = if g.free() { " free" } else { "" };
-    let status = if g.slug() == "play" {
+    let free = if g.free() || duet { " free" } else { "" };
+    let status = if duet {
+        r#"<div class="status"><span class="msg" id="msg">Drum together</span></div>"#.to_string()
+    } else if g.slug() == "play" {
         format!(
             r#"<div class="play-sounds" role="group" aria-label="Free play sound"><button type="button" data-play-voice="0" aria-pressed="{}">Bells</button><button type="button" data-play-voice="1" aria-pressed="{play_voice}">Voice</button></div>"#,
             !play_voice
@@ -136,6 +164,8 @@ fn pick_label(slug: &str, t: u8) -> &'static str {
         ("birdfish", 0) => "Bird, high",
         ("birdfish", _) => "Fish, low",
         ("twins", 0) => "Same",
+        ("tunes", 0) => "Same tune",
+        ("tunes", _) => "Different tune",
         ("twins", _) => "Different",
         ("stairs", 0) => "Up",
         ("stairs", _) => "Down",
@@ -320,7 +350,7 @@ fn game_panel(s: &Settings, i: usize) -> String {
     if g.slug() == "drum" {
         body.push_str(&tog(
             "tog:streak",
-            "Count beats in a row (a miss just starts again)",
+            "Count beats with the bear (a miss just starts again)",
             s.streak,
         ));
     }
@@ -349,6 +379,14 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
         } else {
             String::new()
         };
+        let drum_mode = if current.is_some_and(|i| ALL[i].beat()) {
+            format!(
+                r#"<section><h3>Drum along</h3>{}<p class="blurb">Two drums, one for each player. No bear beat or score.</p></section>"#,
+                tog("tog:drum_together", "Play with a grown-up", s.drum_together)
+            )
+        } else {
+            String::new()
+        };
         return format!(
             r#"<div class="sheet-head"><h2>Grown-ups</h2>{done}</div>
 <div class="sheet-scroll">
@@ -356,6 +394,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
 <section><h3>Sound</h3>
 <label class="slider" for="s-volume"><span>Volume</span><input id="s-volume" type="range" min="0" max="100" step="5" value="{vol}"><output id="o-volume">{vol}%</output></label>
 {sing}{cheer}</section>
+{drum_mode}
 <button class="more" data-act="more"><span>More settings<small>Every game, hints, sounds, sets</small>{note}</span><i>›</i></button>
 <section class="fine"><p>Hold the house for 1.5 seconds to go home. Hold the gear for 2 seconds to open this sheet. Settings stay on this device.</p>
 <button class="reset" data-act="reset" id="reset">Reset settings</button></section>

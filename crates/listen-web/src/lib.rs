@@ -149,6 +149,8 @@ struct App {
     reset_armed: bool,
     /// Drum along: the current run of beats, if the bear is drumming.
     drum: Option<DrumRun>,
+    /// The grown-up and child play their own pads instead of starting the bear.
+    duet: Option<drum::Duet>,
     /// Hidden or frozen: sound and timers are stopped (see `sleep`).
     asleep: bool,
     ios: bool,
@@ -232,6 +234,7 @@ pub fn start() -> Result<(), JsValue> {
         sheet_view: view::SheetView::default(),
         reset_armed: false,
         drum: None,
+        duet: None,
         asleep: false,
         ios,
         standalone,
@@ -775,6 +778,7 @@ impl App {
     fn is_open(&self, id: u8) -> bool {
         match self.screen {
             Screen::Home => id == T_FULLSCREEN || id >= T_TILE,
+            Screen::Game(_) if self.duet.is_some() => drum::DuetPad::from_target(id).is_some(),
             Screen::Game(_) if self.drumming() => match id {
                 T_LISTEN => self.drum.is_none(),
                 t => t == drum::DRUM || (t == 1 && self.drum.is_none()),
@@ -795,7 +799,9 @@ impl App {
             t if t >= T_TILE => {
                 let i = (t - T_TILE) as usize;
                 let Some(g) = ALL.get(i) else { return };
-                self.play(&g.hint());
+                if !(g.beat() && self.settings.drum_together) {
+                    self.play(&g.hint());
+                }
                 if let Some(el) = self
                     .root
                     .query_selector(&format!(r#"[data-t="{t}"]"#))
@@ -905,6 +911,7 @@ impl App {
         }
         self.round = None;
         self.drum = None;
+        self.duet = None;
     }
 
     fn enter_home(&mut self) {
@@ -944,7 +951,7 @@ impl App {
             self.round = Some(r);
             t
         };
-        self.drum = None;
+        self.duet = (g.beat() && self.settings.drum_together).then(drum::Duet::default);
         self.fingers.set_max(if g.beat() {
             10
         } else {
@@ -973,10 +980,14 @@ impl App {
                 .extend(targets.iter().copied().map(play::sung_note));
         }
         self.warm_later(self.epoch);
-        self.root
-            .set_inner_html(&view::game(g, &targets, self.settings.play_voice));
+        self.root.set_inner_html(&view::game(
+            g,
+            &targets,
+            self.settings.play_voice,
+            self.duet.is_some(),
+        ));
         self.measure_bars();
-        if g.beat() {
+        if g.beat() && self.duet.is_none() {
             self.set_msg("<span>Tap to play</span>", "");
         }
         self.body.set_attribute("data-route", g.slug()).ok();
@@ -989,7 +1000,10 @@ impl App {
     fn listen_pressed(&mut self) {
         self.unlock_audio();
         if self.drumming() {
-            return self.drum_start(self.epoch, 0);
+            if self.duet.is_none() {
+                self.drum_start(self.epoch, 0);
+            }
+            return;
         }
         if self.audio.is_none() {
             return self.feed(Event::AudioFailed);
@@ -1184,7 +1198,7 @@ impl App {
     fn sync(&mut self) {
         self.sync_audio_attr();
         let Some(r) = &self.round else {
-            if self.drumming() {
+            if self.drumming() && self.duet.is_none() {
                 let playing = self.drum.is_some();
                 self.body
                     .set_attribute("data-phase", if playing { "drumming" } else { "ready" })
@@ -1226,7 +1240,9 @@ impl App {
         let (text, mood) = match r.phase {
             Phase::Ready if r.retry => ("Tap again", "soft"),
             Phase::Ready => ("Tap to play", ""),
+            Phase::Question if r.game.slug() == "tunes" => ("Listen to both…", "hush"),
             Phase::Question => ("Listen…", "hush"),
+            Phase::Awaiting if r.game.slug() == "tunes" => ("Same or different?", ""),
             Phase::Awaiting if echo => ("Your turn", ""),
             Phase::Awaiting => ("Which one?", ""),
             _ => return,
@@ -1296,6 +1312,18 @@ impl App {
             _ => return,
         };
         let g = ALL[i];
+        if let Some(duet) = &mut self.duet {
+            if let Some(pad) = drum::DuetPad::from_target(id) {
+                let at = e
+                    .map(|e| e.time_stamp())
+                    .unwrap_or_else(|| self.win.performance().map(|p| p.now()).unwrap_or(0.0));
+                if let Some(sound) = duet.hit(pad, at) {
+                    self.play_touch(&sound);
+                    self.flash_class(el, "hit", 160.0);
+                }
+            }
+            return;
+        }
         if g.beat() && id == 1 {
             return self.listen_pressed();
         }
@@ -1412,7 +1440,12 @@ impl App {
     /// Start the bear drumming once audio runs (like a question). It
     /// drums on for as long as the child does.
     fn drum_start(&mut self, ep: u32, tries: u32) {
-        if ep != self.epoch || self.drum.is_some() {
+        if ep != self.epoch
+            || self.drum.is_some()
+            || self.duet.is_some()
+            || !self.drumming()
+            || self.sheet_open
+        {
             return;
         }
         let running = self.audio.as_ref().map(|a| a.running()).unwrap_or(false);
@@ -1833,6 +1866,7 @@ impl App {
                     "cheer" => s.cheer = !s.cheer,
                     "auto_next" => s.auto_next = !s.auto_next,
                     "streak" => s.streak = !s.streak,
+                    "drum_together" => s.drum_together = !s.drum_together,
                     _ => {}
                 }
             }

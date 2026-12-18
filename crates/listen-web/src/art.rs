@@ -255,11 +255,16 @@ pub fn bear() -> String {
 
 /// The child's drum.
 pub fn drum() -> String {
-    r##"<g class="drumkit"><path class="k" fill="#E5493A" d="M14 44 V88 Q60 112 106 88 V44Z"/>
+    colored_drum("#E5493A")
+}
+
+fn colored_drum(color: &str) -> String {
+    format!(
+        r##"<g class="drumkit"><path class="k" fill="{color}" d="M14 44 V88 Q60 112 106 88 V44Z"/>
 <path class="k" fill="none" stroke="#FFF8EC" stroke-width="4" d="M20 50 L40 96 L60 54 L80 96 L100 50"/>
 <ellipse class="k" fill="#FFF3DE" cx="60" cy="44" rx="46" ry="16"/>
 <ellipse fill="none" stroke="#E8D6BA" stroke-width="3" cx="60" cy="44" rx="30" ry="9"/></g>"##
-        .to_string()
+    )
 }
 
 pub const HOUSE: &str = r##"<svg class="ico" viewBox="0 0 60 60" aria-hidden="true"><path class="k" fill="#FFF8EC" d="M12 30 L30 14 L48 30 V48 H12Z"/><path class="k" fill="#E5493A" d="M25 48 V37 h10 v11"/></svg>"##;
@@ -275,6 +280,23 @@ pub const RING: &str = r#"<svg class="ring" viewBox="0 0 64 64" aria-hidden="tru
 pub const STAR: &str = r##"<svg class="star" viewBox="0 0 40 40" aria-hidden="true"><path class="k" fill="#F4C430" d="M20 3 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1z"/></svg>"##;
 
 pub const NOTE: &str = r##"<svg viewBox="0 0 30 40" aria-hidden="true"><path class="k" fill="currentColor" d="M10 30 a6 5 0 1 1 -1 -1 V6 l14 -3 v8 l-13 3"/></svg>"##;
+
+/// Two painted little tune cards. Their shapes illustrate matching
+/// without mapping either picture to a tune in the question.
+fn tune_cards(matching: bool) -> String {
+    let mut art = String::new();
+    for (y, reverse) in [(15, false), (66, !matching)] {
+        let (low, high) = if reverse { (18, 30) } else { (30, 18) };
+        art.push_str(&format!(
+            r##"<g transform="translate(0 {y})">
+<rect class="k" fill="#FFF8EC" x="10" y="2" width="100" height="41" rx="11"/>
+<path class="k" fill="none" opacity=".75" d="M24 24 L48 {low} L72 {high} L96 24"/>
+<g class="k" stroke-width="2"><circle cx="24" cy="24" r="5" fill="#F4C430"/><circle cx="48" cy="{low}" r="5" fill="#8C5BC8"/><circle cx="72" cy="{high}" r="5" fill="#8C5BC8"/><circle cx="96" cy="24" r="5" fill="#F4C430"/></g>
+</g>"##,
+        ));
+    }
+    svg(&art)
+}
 
 /// The two pictures of a two-choice game.
 pub fn duo(slug: &str) -> (String, String) {
@@ -298,6 +320,7 @@ pub fn duo(slug: &str) -> (String, String) {
             )),
         ),
         "stairs" => (stairs(true), stairs(false)),
+        "tunes" => (tune_cards(true), tune_cards(false)),
         "tempo" => (svg(&turtle()), svg(&rabbit())),
         "loud" => (
             svg(&format!(
@@ -321,6 +344,10 @@ pub fn bear_svg() -> String {
 
 pub fn drum_svg() -> String {
     svg(&drum())
+}
+
+pub fn grown_up_drum_svg() -> String {
+    svg(&colored_drum("#437CB5"))
 }
 
 /// The pictures of Who's singing?, by target id.
@@ -354,6 +381,7 @@ pub fn tile(slug: &str) -> String {
             chick()
         )),
         "stairs" => stairs(true),
+        "tunes" => tune_cards(true),
         "echo" => svg(&parrot()),
         "who" => svg(&format!(
             r#"<g transform="translate(-4 4) scale(.62)">{}</g><g transform="translate(46 44) scale(.6)">{}</g>"#,
