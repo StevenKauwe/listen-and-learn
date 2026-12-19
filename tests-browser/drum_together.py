@@ -6,6 +6,7 @@ local Chromium binary. Set DRUM_SHOTS to save portrait and landscape evidence.
 
 import functools
 import http.server
+import json
 import os
 import re
 import threading
@@ -130,6 +131,68 @@ def play(browser, base):
     page.close()
 
 
+def assert_preferences(browser, base):
+    """A stale settings writer cannot switch off the already chosen duet."""
+    options = dict(viewport={"width": 390, "height": 844}, has_touch=True, service_workers="block")
+
+    def open_drum(context, seed=None):
+        p = context.new_page()
+        if seed is not None:
+            p.add_init_script(seed)
+        p.goto(base + "#drum", wait_until="domcontentloaded")
+        expect(p.locator("body")).to_have_attribute("data-route", "drum")
+        return p
+
+    def sheet(p):
+        p.get_by_role("button", name="Grown-ups: hold for settings").press("Enter")
+        expect(p.get_by_role("dialog")).to_be_visible()
+
+    def set_mode(p, on):
+        sheet(p)
+        switch = p.get_by_role("switch", name="Play with a grown-up")
+        expect(switch).to_have_attribute("aria-checked", str(not on).lower())
+        switch.tap()
+        p.get_by_role("button", name="Done", exact=True).tap()
+
+    with browser.new_context(**options) as c:
+        stale = open_drum(c)
+        set_mode(open_drum(c), True)
+        sheet(stale)
+        slider = stale.locator("#s-volume")
+        slider.press("Home")
+        for _ in range(7):
+            slider.press("ArrowRight")
+        expect(slider).to_have_value("35")
+        stale.get_by_role("button", name="Done", exact=True).tap()
+        latest = open_drum(c)
+        expect(latest.get_by_role("button", name="Grown-up drum", exact=True)).to_be_visible()
+        expect(latest.get_by_role("button", name="Your drum", exact=True)).to_be_visible()
+        sheet(latest)
+        expect(latest.locator("#s-volume")).to_have_value("35")
+
+    # Import the exact field from the prior inline-only format, without
+    # installing a prior release or touching the production origin in CI.
+    key = "listen-learn-settings"
+    old = "v=2\nvolume=0.35\ndrum_together=1\n"
+    with browser.new_context(**options) as c:
+        encoded_seed = f"localStorage.setItem({json.dumps(key)}, {json.dumps(old)});"
+        p = open_drum(c, encoded_seed)
+        expect(p.get_by_role("button", name="Grown-up drum", exact=True)).to_be_visible()
+        set_mode(p, False)
+        p.evaluate("([k,v]) => localStorage.setItem(k,v)", [key, old])
+        latest = open_drum(c)
+        expect(latest.get_by_role("button", name="Start drum along")).to_be_visible()
+
+        set_mode(latest, True)
+        sheet(latest)
+        latest.get_by_role("button", name="Reset settings", exact=True).tap()
+        latest.get_by_role("button", name="Tap again to reset", exact=True).tap()
+        expect(latest.locator("#s-volume")).to_have_value("80")
+        latest.evaluate("([k,v]) => localStorage.setItem(k,v)", [key, old])
+        reset = open_drum(c)
+        expect(reset.get_by_role("button", name="Start drum along")).to_be_visible()
+
+
 if __name__ == "__main__":
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory="dist")
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -137,7 +200,10 @@ if __name__ == "__main__":
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=os.environ.get("CHROME"))
-                play(browser, f"http://127.0.0.1:{server.server_port}/")
+                url = f"http://127.0.0.1:{server.server_port}/"
+                play(browser, url)
+                assert_preferences(browser, url)
+                print("PASS stale settings writes, legacy duet opt-in, explicit solo, and reset")
                 browser.close()
         finally:
             server.shutdown()

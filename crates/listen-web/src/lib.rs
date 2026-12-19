@@ -24,8 +24,10 @@ use web_sys::{
 };
 
 const STORE_KEY: &str = "listen-learn-settings";
-// Older tabs rewrite the shared blob and can omit (or stale-write) this field.
+// Older tabs rewrite the shared blob. Keep explicit optional choices
+// independent, without changing the legacy settings encoding.
 const PLAY_VOICE_KEY: &str = "listen-learn-play-voice-v1";
+const DRUM_TOGETHER_KEY: &str = "listen-learn-drum-together-v1";
 /// Drift that cancels an adult hold (same as the tap tolerance).
 const HOLD_SLOP: f64 = 35.0;
 
@@ -163,20 +165,29 @@ fn load_settings(win: &Window) -> Settings {
         return Settings::default();
     };
     let shared = store.get_item(STORE_KEY).ok().flatten();
-    let mut settings = shared.as_deref().map(Settings::decode).unwrap_or_default();
-    match store.get_item(PLAY_VOICE_KEY).ok().flatten().as_deref() {
-        Some("0") => settings.play_voice = false,
-        Some("1") => settings.play_voice = true,
-        _ => {
-            // The first release stored the choice inline. Migrate a valid
-            // saved choice; a missing field is just the default, not a choice.
-            let legacy = shared.as_deref().and_then(|text| {
-                text.lines()
-                    .rev()
-                    .find_map(|line| line.strip_prefix("play_voice="))
-            });
-            if let Some(legacy @ ("0" | "1")) = legacy {
-                let _ = store.set_item(PLAY_VOICE_KEY, legacy);
+    let shared = shared.as_deref();
+    let mut settings = shared.map(Settings::decode).unwrap_or_default();
+    for (key, inline_prefix, choice) in [
+        (PLAY_VOICE_KEY, "play_voice=", &mut settings.play_voice),
+        (
+            DRUM_TOGETHER_KEY,
+            "drum_together=",
+            &mut settings.drum_together,
+        ),
+    ] {
+        match store.get_item(key).ok().flatten().as_deref() {
+            Some("0") => *choice = false,
+            Some("1") => *choice = true,
+            _ => {
+                // Migrate a valid saved choice; a missing field is not an opt-in.
+                let previous = shared.and_then(|text| {
+                    text.lines()
+                        .rev()
+                        .find_map(|line| line.strip_prefix(inline_prefix))
+                });
+                if let Some(previous @ ("0" | "1")) = previous {
+                    let _ = store.set_item(key, previous);
+                }
             }
         }
     }
@@ -1746,16 +1757,16 @@ impl App {
         }
     }
 
-    fn save_play_voice(&self, voice: bool) {
-        if let Ok(Some(s)) = self.win.local_storage() {
-            let _ = s.set_item(PLAY_VOICE_KEY, if voice { "1" } else { "0" });
+    fn save_choice(&self, key: &str, enabled: bool) {
+        if let Ok(Some(store)) = self.win.local_storage() {
+            let _ = store.set_item(key, if enabled { "1" } else { "0" });
         }
     }
 
     fn set_play_voice(&mut self, i: usize, voice: bool) {
         // An explicit choice only writes this preference, not stale volume
         // or other settings held by this tab.
-        self.save_play_voice(voice);
+        self.save_choice(PLAY_VOICE_KEY, voice);
         if self.settings.play_voice == voice {
             return;
         }
@@ -1859,6 +1870,10 @@ impl App {
                     }
                 }
             }
+            ["tog", "drum_together"] => {
+                self.settings.drum_together = !self.settings.drum_together;
+                self.save_choice(DRUM_TOGETHER_KEY, self.settings.drum_together);
+            }
             ["tog", key] => {
                 let s = &mut self.settings;
                 match *key {
@@ -1866,7 +1881,6 @@ impl App {
                     "cheer" => s.cheer = !s.cheer,
                     "auto_next" => s.auto_next = !s.auto_next,
                     "streak" => s.streak = !s.streak,
-                    "drum_together" => s.drum_together = !s.drum_together,
                     _ => {}
                 }
             }
@@ -1877,7 +1891,8 @@ impl App {
                     return;
                 }
                 self.settings = Settings::default();
-                self.save_play_voice(self.settings.play_voice);
+                self.save_choice(PLAY_VOICE_KEY, self.settings.play_voice);
+                self.save_choice(DRUM_TOGETHER_KEY, self.settings.drum_together);
                 if let Some(a) = &self.audio {
                     a.set_volume(self.settings.volume);
                 }
