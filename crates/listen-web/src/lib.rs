@@ -103,6 +103,18 @@ enum Screen {
     Game(usize),
 }
 
+#[derive(Default)]
+enum ScreenWake {
+    #[default]
+    Idle,
+    Requesting(u32),
+    Held(JsValue),
+}
+
+fn release_wake_lock(sentinel: JsValue) {
+    settle(call(&sentinel, "release", &[]), |_, _| {});
+}
+
 struct Hold {
     pointer: i32,
     kind: String,
@@ -145,7 +157,8 @@ struct App {
     round: Option<Round>,
     /// Bumped on every screen/round change; stale timers check it.
     epoch: u32,
-    wake: Option<JsValue>,
+    wake: ScreenWake,
+    wake_id: u32,
     sheet_open: bool,
     sheet_view: view::SheetView,
     reset_armed: bool,
@@ -240,7 +253,8 @@ pub fn start() -> Result<(), JsValue> {
         screen: Screen::Home,
         round: None,
         epoch: 0,
-        wake: None,
+        wake: ScreenWake::Idle,
+        wake_id: 0,
         sheet_open: false,
         sheet_view: view::SheetView::default(),
         reset_armed: false,
@@ -1645,24 +1659,45 @@ impl App {
         self.sync_audio_attr();
     }
 
+    fn wants_wake_lock(&self) -> bool {
+        !self.asleep && !self.doc.hidden() && matches!(self.screen, Screen::Game(_))
+    }
+
     fn wake(&mut self) {
-        let wl = get(&self.win.navigator().into(), "wakeLock");
-        if wl.is_undefined() || self.wake.is_some() {
+        if !self.wants_wake_lock() || !matches!(self.wake, ScreenWake::Idle) {
             return;
         }
-        settle(
-            call(&wl, "request", &[JsValue::from_str("screen")]),
-            |ok, v| {
-                if ok {
-                    with(|a| a.wake = Some(v));
+        let wl = get(&self.win.navigator().into(), "wakeLock");
+        let Some(request) = call(&wl, "request", &[JsValue::from_str("screen")])
+            .filter(|v| v.is_instance_of::<js_sys::Promise>())
+        else {
+            return;
+        };
+        self.wake_id = self.wake_id.wrapping_add(1);
+        let id = self.wake_id;
+        self.wake = ScreenWake::Requesting(id);
+        settle(Some(request), move |ok, v| {
+            let mut sentinel = ok.then_some(v);
+            with(|a| {
+                if matches!(a.wake, ScreenWake::Requesting(current) if current == id) {
+                    a.wake = if a.wants_wake_lock() {
+                        sentinel.take().map(ScreenWake::Held).unwrap_or_default()
+                    } else {
+                        ScreenWake::Idle
+                    };
                 }
-            },
-        );
+            });
+            // Going home or to sleep can invalidate this request while the
+            // browser is granting it. Release it, not the newer game's lock.
+            if let Some(stale) = sentinel {
+                release_wake_lock(stale);
+            }
+        });
     }
 
     fn unwake(&mut self) {
-        if let Some(s) = self.wake.take() {
-            settle(call(&s, "release", &[]), |_, _| {});
+        if let ScreenWake::Held(sentinel) = std::mem::take(&mut self.wake) {
+            release_wake_lock(sentinel);
         }
     }
 
