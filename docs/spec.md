@@ -197,8 +197,11 @@ stars; wrong answers wiggle. No flashing, no buzzers, no failure screens.
 
 ### 2.6 Adult settings
 
-A bottom sheet, opened only by the gear hold; it pauses the round. Closing
-it starts the current game fresh with the new settings. Stored in
+A bottom sheet, opened only by the gear hold; it pauses the round. It is a
+native modal `<dialog>`: keyboard and screen-reader focus stay inside it, a
+changed control keeps focus, and closing (Done, a tap outside, Escape)
+returns focus to the gear and starts the current game fresh with the new
+settings. Stored in
 `localStorage`; unreadable or blocked storage falls back to defaults, and
 every value is clamped.
 
