@@ -185,6 +185,8 @@ Bars shorten from Do upward and rest on converging rails, like a real
 xylophone. Touch depresses a target; right answers hop and scatter a few
 stars; wrong answers wiggle. No flashing, no buzzers, no failure screens.
 `prefers-reduced-motion` turns animation off.
+Text meets WCAG AA contrast in both themes, except on choices dimmed on
+purpose to point at the answer.
 
 ### 2.5 Screens and navigation
 
