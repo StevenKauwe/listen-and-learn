@@ -84,6 +84,7 @@ jobs:
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/free_play_voice.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/forgiving_answers.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tune_pairs.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/resume_level.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/drum_together.py
       - name: Size report
         run: |

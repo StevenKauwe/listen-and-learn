@@ -444,7 +444,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
 {auto}
 {sets}
 </section>
-<section><h3>Each game</h3><p class="blurb">Choosing an age resets these. Games move between "starts at" and "can get up to": closer after three right first time, back after two misses.</p>{games}</section>
+<section><h3>Each game</h3><p class="blurb">Choosing an age resets these and starts every game over. Games move between "starts at" and "can get up to": closer after three right first time, back after two misses. The next visit carries on from there.</p>{games}</section>
 </div>"#,
         len = s.note_len,
         auto = tog("tog:auto_next", "Next round starts by itself", s.auto_next),

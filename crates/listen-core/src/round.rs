@@ -147,11 +147,21 @@ pub struct Round {
 }
 
 impl Round {
+    /// A visit that starts on the easiest rung.
     pub fn new(game: &'static dyn Game, cfg: RoundCfg, seed: u32) -> Self {
+        Self::resume(game, cfg, cfg.tune.lo, seed)
+    }
+
+    /// A visit that starts on rung `from`, or the nearest easier one in the
+    /// band with the same targets on screen.
+    pub fn resume(game: &'static dyn Game, cfg: RoundCfg, from: u8, seed: u32) -> Self {
         let mut rng = Rng::new(seed);
         let tune = cfg.tune.clamped(game.steps().len());
         let cfg = RoundCfg { tune, ..cfg };
-        let level = tune.lo;
+        let level = (tune.lo..=from.min(tune.hi))
+            .rev()
+            .find(|&l| game.targets(l) == game.targets(tune.lo))
+            .unwrap_or(tune.lo);
         let q = game.question(Knobs { level, ..cfg.knobs }, &mut rng, None);
         let mut r = Round {
             game,
@@ -658,6 +668,38 @@ mod tests {
             right(&mut r);
         }
         assert_eq!(r.level, t.hi);
+    }
+
+    #[test]
+    fn a_visit_resumes_on_its_rung_and_still_steps_back_after_misses() {
+        let mut c = cfg("twins", Age::Five);
+        c.auto_next = false;
+        let game = by_slug("twins").unwrap().1;
+        let mut r = Round::resume(game, c, c.tune.lo + 2, 5);
+        assert_eq!(r.level, c.tune.lo + 2);
+        assert_eq!(r.knobs().level, r.level, "the first question is on it");
+        hear(&mut r);
+        for _ in 0..STEP_DOWN_MISSES {
+            let fx = r.handle(Event::Answer(1 - r.q.answer[0]));
+            r.handle(Event::Timer(seq(&fx)));
+        }
+        right(&mut r);
+        assert_eq!(r.level, c.tune.lo + 1);
+    }
+
+    #[test]
+    fn a_resumed_rung_stays_in_the_band_and_keeps_the_targets() {
+        let twins = by_slug("twins").unwrap().1;
+        let c = cfg("twins", Age::Five);
+        assert_eq!(Round::resume(twins, c, 99, 1).level, c.tune.hi);
+        assert_eq!(Round::resume(twins, c, 0, 1).level, c.tune.lo);
+        // Do Re Mi's rungs add bars, which never change during a visit.
+        let notes = by_slug("notes").unwrap().1;
+        let mut c = cfg("notes", Age::Two);
+        c.tune.hi = 3;
+        let r = Round::resume(notes, c, 3, 1);
+        assert_eq!(r.level, 0);
+        assert!(r.q.answer.iter().all(|a| r.targets().contains(a)));
     }
 
     #[test]
