@@ -13,14 +13,16 @@ use listen_core::gate::{AnswerBurst, ANSWER_QUIET_MS};
 use listen_core::music::Sound;
 use listen_core::settings::{HOLD_HOME_MS, HOLD_SETTINGS_MS, NOTE_LEN};
 use listen_core::{
-    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Round, Settings, TouchGate, ALL,
+    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Progress, Round, Settings,
+    TouchGate, ALL,
 };
 use std::cell::RefCell;
 use view::{T_FULLSCREEN, T_LISTEN, T_TILE};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
-    Document, Element, HtmlElement, HtmlInputElement, KeyboardEvent, PointerEvent, Window,
+    Document, Element, HtmlDialogElement, HtmlElement, HtmlInputElement, KeyboardEvent,
+    PointerEvent, Window,
 };
 
 const STORE_KEY: &str = "listen-learn-settings";
@@ -28,6 +30,7 @@ const STORE_KEY: &str = "listen-learn-settings";
 // independent, without changing the legacy settings encoding.
 const PLAY_VOICE_KEY: &str = "listen-learn-play-voice-v1";
 const DRUM_TOGETHER_KEY: &str = "listen-learn-drum-together-v1";
+const PROGRESS_KEY: &str = "listen-learn-progress-v1";
 /// Drift that cancels an adult hold (same as the tap tolerance).
 const HOLD_SLOP: f64 = 35.0;
 
@@ -129,7 +132,10 @@ struct App {
     doc: Document,
     body: HtmlElement,
     root: Element,
+    sheet: HtmlDialogElement,
     settings: Settings,
+    /// The rung each game was left on.
+    progress: Progress,
     audio: Option<Audio>,
     audio_failed: bool,
     gate: TouchGate,
@@ -213,6 +219,10 @@ pub fn start() -> Result<(), JsValue> {
     let doc = win.document().ok_or("no document")?;
     let body = doc.body().ok_or("no body")?;
     let root = doc.get_element_by_id("app").ok_or("no #app")?;
+    let sheet: HtmlDialogElement = doc
+        .get_element_by_id("sheet")
+        .ok_or("no #sheet")?
+        .dyn_into()?;
     let nav: JsValue = win.navigator().into();
     let ua = win.navigator().user_agent().unwrap_or_default();
     let touch_points = get(&nav, "maxTouchPoints").as_f64().unwrap_or(0.0);
@@ -228,13 +238,22 @@ pub fn start() -> Result<(), JsValue> {
             .map(|m| m.matches())
             .unwrap_or(false);
     let settings = load_settings(&win);
+    let progress = win
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|store| store.get_item(PROGRESS_KEY).ok().flatten())
+        .map(|text| Progress::decode(&text))
+        .unwrap_or_default();
 
     let app = App {
         win: win.clone(),
         doc: doc.clone(),
         body,
         root,
+        sheet: sheet.clone(),
         settings,
+        progress,
         audio: None,
         audio_failed: false,
         gate: TouchGate::new(),
@@ -348,6 +367,10 @@ pub fn start() -> Result<(), JsValue> {
     listen(d, "input", true, |e: web_sys::Event| {
         with(|a| a.on_input(&e));
     });
+    // The browser closes the sheet itself on Escape or Android's back.
+    listen(&sheet, "close", true, |_: web_sys::Event| {
+        with(|a| a.sheet_closed());
+    });
 
     with(|a| {
         a.body.set_attribute("data-errors", "0").ok();
@@ -367,6 +390,15 @@ fn in_sheet_scroll(e: &web_sys::Event) -> bool {
 
 fn target_el(e: &web_sys::Event) -> Option<Element> {
     e.target().and_then(|t| t.dyn_into::<Element>().ok())
+}
+
+/// Focus the first match under `root`; false if there is none.
+fn focus_in(root: &Element, selector: &str) -> bool {
+    root.query_selector(selector)
+        .ok()
+        .flatten()
+        .and_then(|el| el.dyn_into::<HtmlElement>().ok())
+        .is_some_and(|el| el.focus().is_ok())
 }
 
 fn data_t(el: &Element) -> Option<(Element, u8)> {
@@ -526,7 +558,7 @@ impl App {
 
     fn on_down(&mut self, e: &PointerEvent) {
         self.unlock_audio();
-        if self.sheet_open {
+        if self.in_sheet() {
             return;
         }
         let Some(el) = target_el(e) else { return };
@@ -742,13 +774,7 @@ impl App {
 
     fn on_key(&mut self, e: &KeyboardEvent) {
         let key = e.key();
-        if self.sheet_open {
-            if key == "Escape" {
-                self.close_sheet();
-            }
-            return;
-        }
-        if key != "Enter" && key != " " {
+        if self.in_sheet() || (key != "Enter" && key != " ") {
             return;
         }
         let Some(el) = self.doc.active_element() else {
@@ -971,7 +997,8 @@ impl App {
         let targets = if g.free() || g.beat() {
             g.targets(tune.lo)
         } else {
-            let r = Round::new(g, self.settings.round_cfg(i), seed);
+            let from = self.progress.start(i, &tune);
+            let r = Round::resume(g, self.settings.round_cfg(i), from, seed);
             let t = r.targets();
             self.round = Some(r);
             t
@@ -1183,11 +1210,7 @@ impl App {
                         self.flash_class(&el, "poke", 500.0);
                     }
                 }
-                Effect::Step(level) => {
-                    self.body
-                        .set_attribute("data-step", &level.to_string())
-                        .ok();
-                }
+                Effect::Step(_) => {} // `sync` keeps the rung, up or down.
                 Effect::SetDone => {
                     self.set_msg(&format!("{}<span>All done!</span>", art::STAR), "yay");
                     self.body.set_attribute("data-set", "done").ok();
@@ -1241,6 +1264,15 @@ impl App {
             Phase::Wrong => "wrong",
         };
         self.body.set_attribute("data-phase", phase).ok();
+        self.body
+            .set_attribute("data-step", &r.level.to_string())
+            .ok();
+        // Not while the sheet is open: a choice there may start games over.
+        if let (Screen::Game(i), false) = (self.screen, self.sheet_open) {
+            if self.progress.note(i, &r.cfg.tune, r.level) {
+                self.save_progress();
+            }
+        }
         self.body
             .set_attribute("data-retry", if r.retry { "1" } else { "0" })
             .ok();
@@ -1757,39 +1789,72 @@ impl App {
             more: false,
             open: self.current_game(),
         };
-        self.render_sheet();
-        if let Some(s) = self.doc.get_element_by_id("sheet") {
-            s.remove_attribute("hidden").ok();
-        }
+        // Modal: the browser keeps focus and screen readers in the sheet.
+        self.sheet.show_modal().ok();
+        self.render_sheet("h2");
         self.sheet_open = true;
         self.reset_armed = false;
     }
 
-    fn render_sheet(&self) {
+    /// Rebuild the sheet and put focus on `focus`, or on the heading if
+    /// that control is gone: the rebuild removes whatever had it.
+    fn render_sheet(&self, focus: &str) {
         if let Some(b) = self.doc.get_element_by_id("sheet-body") {
             b.set_inner_html(&view::sheet(
                 &self.settings,
                 self.current_game(),
                 self.sheet_view,
             ));
+            if !focus_in(&b, focus) {
+                focus_in(&b, "h2");
+            }
         }
     }
 
     fn close_sheet(&mut self) {
-        if let Some(s) = self.doc.get_element_by_id("sheet") {
-            s.set_attribute("hidden", "").ok();
+        self.sheet.close();
+        self.sheet_closed();
+    }
+
+    /// Whether input belongs to the sheet. The browser sends `close` a
+    /// moment after closing the sheet, so finish that close first: a touch
+    /// or key in between must not be lost.
+    fn in_sheet(&mut self) -> bool {
+        self.sheet_closed();
+        self.sheet_open
+    }
+
+    /// Runs once per close: at once for our own controls; when the browser
+    /// closed it, on the next input or the `close` event.
+    fn sheet_closed(&mut self) {
+        if !self.sheet_open || self.sheet.open() {
+            return;
         }
         self.sheet_open = false;
         self.save();
         if let Screen::Game(i) = self.screen {
             self.enter_game(i);
         }
+        // Back to the gear that opened it (a game was just drawn afresh).
+        focus_in(&self.root, r#"[data-hold="gear"]"#);
     }
 
     fn save(&self) {
         if let Ok(Some(s)) = self.win.local_storage() {
             let _ = s.set_item(STORE_KEY, &self.settings.encode());
         }
+    }
+
+    fn save_progress(&self) {
+        if let Ok(Some(s)) = self.win.local_storage() {
+            let _ = s.set_item(PROGRESS_KEY, &self.progress.encode());
+        }
+    }
+
+    /// Every game starts at the beginning of its band again.
+    fn start_over(&mut self) {
+        self.progress = Progress::default();
+        self.save_progress();
     }
 
     fn save_choice(&self, key: &str, enabled: bool) {
@@ -1829,7 +1894,7 @@ impl App {
 
     fn on_click(&mut self, e: &web_sys::MouseEvent) {
         let Some(el) = target_el(e) else { return };
-        if !self.sheet_open {
+        if !self.in_sheet() {
             if let Screen::Game(i) = self.screen {
                 if ALL[i].slug() == "play" {
                     if let Some(v) = el
@@ -1853,6 +1918,9 @@ impl App {
         let act = b.get_attribute("data-act").unwrap_or_default();
         let parts: Vec<&str> = act.split(':').collect();
         let mut keep_scroll = true;
+        // Only the very next tap confirms a reset; any other control cancels it.
+        let confirmed = std::mem::take(&mut self.reset_armed);
+        let mut focus = format!(r#"[data-act="{act}"]"#);
         match parts.as_slice() {
             ["close"] => return self.close_sheet(),
             ["more"] => {
@@ -1866,6 +1934,7 @@ impl App {
             ["age", i] => {
                 if let Some(a) = i.parse::<usize>().ok().and_then(|i| Age::ALL.get(i)) {
                     self.settings.set_age(*a);
+                    self.start_over();
                 }
             }
             ["chord", i] => {
@@ -1902,6 +1971,8 @@ impl App {
                 if let Ok(i) = i.parse::<usize>() {
                     if i < ALL.len() {
                         self.settings.to_preset(i);
+                        // This button goes away; stay on its game.
+                        focus = format!(r#"[data-act="open:{i}"]"#);
                     }
                 }
             }
@@ -1920,18 +1991,18 @@ impl App {
                 }
             }
             ["reset"] => {
-                if !self.reset_armed {
+                if !confirmed {
                     self.reset_armed = true;
                     b.set_text_content(Some("Tap again to reset"));
                     return;
                 }
                 self.settings = Settings::default();
+                self.start_over();
                 self.save_choice(PLAY_VOICE_KEY, self.settings.play_voice);
                 self.save_choice(DRUM_TOGETHER_KEY, self.settings.drum_together);
                 if let Some(a) = &self.audio {
                     a.set_volume(self.settings.volume);
                 }
-                self.reset_armed = false;
             }
             _ => return,
         }
@@ -1944,7 +2015,7 @@ impl App {
             .flatten()
             .filter(|_| keep_scroll)
             .map(|s| s.scroll_top());
-        self.render_sheet();
+        self.render_sheet(&focus);
         if let (Some(top), Some(s)) = (
             scroll,
             self.doc.query_selector(".sheet-scroll").ok().flatten(),
@@ -1987,9 +2058,6 @@ impl App {
 
 /// Apply one "More" panel chip to a tune; keeps lo ≤ hi.
 fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
-    const COUNTS: [u8; 4] = [0, 1, 2, 3];
-    const WAITS: [u8; 4] = [0, 3, 5, 8];
-    let shows = &view::SHOWS;
     let pick = |a: &[u8]| a.get(v).copied();
     match field {
         "lo" => {
@@ -2000,10 +2068,10 @@ fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
             t.hi = v as u8;
             t.lo = t.lo.min(t.hi);
         }
-        "show" => t.show = pick(shows).unwrap_or(t.show),
-        "glow_miss" => t.glow_miss = pick(&COUNTS).unwrap_or(t.glow_miss),
-        "glow_wait" => t.glow_wait = pick(&WAITS).unwrap_or(t.glow_wait),
-        "replay" => t.replay = pick(&COUNTS).unwrap_or(t.replay),
+        "show" => t.show = pick(&view::SHOWS).unwrap_or(t.show),
+        "glow_miss" => t.glow_miss = pick(&view::COUNTS).unwrap_or(t.glow_miss),
+        "glow_wait" => t.glow_wait = pick(&view::WAITS).unwrap_or(t.glow_wait),
+        "replay" => t.replay = pick(&view::COUNTS).unwrap_or(t.replay),
         _ => {}
     }
 }
@@ -2038,6 +2106,69 @@ mod tune_tests {
             );
             tune_set(&mut settings.tunes[i], "show", 2);
             assert_eq!(settings.tunes[i].show, 2);
+        }
+    }
+
+    /// Each row's chips as (selected, how many), for one open game.
+    fn selected_chips(settings: &Settings, open: usize) -> Vec<(String, usize)> {
+        let html = view::sheet(
+            settings,
+            None,
+            view::SheetView {
+                more: true,
+                open: Some(open),
+            },
+        );
+        html.split(r#"<div class="row-set"><h5>"#)
+            .skip(1)
+            .map(|row| {
+                let (label, rest) = row.split_once("</h5>").unwrap();
+                let chips = rest.split_once("</div>").unwrap().0;
+                (
+                    label.to_string(),
+                    chips.matches(r#"aria-pressed="true""#).count(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_age_shows_its_own_setting_in_every_row() {
+        for age in Age::ALL {
+            let mut settings = Settings::default();
+            settings.set_age(age);
+            for (i, game) in ALL.iter().enumerate() {
+                let rows = selected_chips(&settings, i);
+                assert!(!rows.is_empty());
+                for (label, selected) in rows {
+                    assert_eq!(selected, 1, "age {} {} {label}", age.label(), game.slug());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_wait_chip_sets_the_wait_it_names() {
+        let mut settings = Settings::default();
+        for (v, secs) in view::WAITS.iter().enumerate() {
+            tune_set(&mut settings.tunes[0], "glow_wait", v);
+            assert_eq!(settings.tunes[0].glow_wait, *secs);
+            let html = view::sheet(
+                &settings,
+                None,
+                view::SheetView {
+                    more: true,
+                    open: Some(0),
+                },
+            );
+            let name = if *secs == 0 {
+                "Never".to_string()
+            } else {
+                format!("{secs} s")
+            };
+            let chip =
+                format!(r#"data-act="t:0:glow_wait:{v}" aria-pressed="true">{name}</button>"#);
+            assert!(html.contains(&chip), "{chip}");
         }
     }
 }
