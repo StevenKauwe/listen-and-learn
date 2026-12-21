@@ -54,7 +54,7 @@ versioned web/sw.js > dist/sw.js
   appWasmResponse.catch(() => {});
 </script>
 HEAD
-  sed -e 's|^init().catch|init({module_or_path: appWasmResponse}).catch|' \
+  sed -e 's|=> init())|=> init({ module_or_path: appWasmResponse }))|' \
       -e 's|</script>|if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});\n</script>|' web/app.html
   printf '</html>\n'
 } | versioned > dist/index.html

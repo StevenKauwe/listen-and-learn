@@ -66,7 +66,7 @@ async def boot(page, url):
     assert response.ok
     await page.wait_for_function(
         """document.body?.dataset.route === 'play' ||
-           !!document.getElementById('boot')?.textContent.includes('needs a newer browser')""",
+           !!document.getElementById('retry')""",
         timeout=10000,
     )
     return await page.locator("body").get_attribute("data-route") == "play"
