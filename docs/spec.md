@@ -122,7 +122,10 @@ Every question game runs the same machine (`listen-core::round`).
     each needed two misses bring back one shown answer.
 - Adaptive rung: three first-try rights step one rung harder, a question
   needing two misses one rung easier, always within the tune's band and
-  never changing the targets on screen.
+  never changing the targets on screen. The next visit to the game starts
+  on the rung the last one ended on (`listen-core::progress`), with the
+  same help as any visit. Choosing an age, resetting the settings or
+  changing the game's band starts at the band's beginning.
 - Waits carry a sequence number; a stale timer never advances a round.
 - Audio that fails to start or stops returns to Ready with a visible retry
   ("Tap again"); answers never open after an audio failure.
@@ -214,14 +217,14 @@ Simple panel:
 | Sing note names | on | on/off |
 | Reward chime | on | on/off |
 | More settings | | opens the panel below; notes how many games were changed by hand |
-| Reset settings | | two taps to confirm |
+| Reset settings | | two taps to confirm; tapping anything else in between cancels |
 
 More panel: note length (1.2 s, 0.8–2.0 s); next round starts by itself
 (on); rest after this many rights (age preset; never, 6, 8, 10, 12, 15).
 Then one row per game (the current one first and open), marked "changed"
 when it differs from the age preset, with: starts at and can get up to
 (ladder rungs), show the answer for 0/1/2/3/5 rounds or always, then
-light it while it plays, glow after 0–3 misses, glow after 0/3/5/8 s,
+light it while it plays, glow after 0–3 misses, glow after 0/3/4/5/6/8 s,
 replay after 0–3 misses, and "back to the age setting". Free play shows
 its rung and "notes at once" (1 · 2 · 3 · 5 · 10, default 5); Drum along
 its rung and "count beats in a row" (off at 2–3, on at 4 and 5+).
@@ -235,7 +238,9 @@ its rung and "count beats in a row" (off at 2–3, on at 4 and 5+).
 - A screen wake lock is requested while a game is open and re-requested
   when the page becomes visible; refusal is ignored.
 - Installable PWA (manifest, icons, `standalone`). A service worker serves
-  the last good copy offline (network first). A hosted page in Safari
+  the last good copy offline (network first). The site's code files carry a
+  version in their names, taken from their contents, so a page only ever
+  loads the code it was built with, even across a release. A hosted page in Safari
   cannot remove the browser chrome; only the Home Screen app can.
 - The claude.ai artifact build has no service worker (the frame forbids
   it) and no PWA install; everything else is identical.

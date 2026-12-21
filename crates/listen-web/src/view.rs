@@ -268,9 +268,10 @@ fn row(label: &str, act: &str, values: &[&str], current: usize) -> String {
     )
 }
 
-/// Chip values for "after N" settings and the index of the current one.
-const COUNTS: [u8; 4] = [0, 1, 2, 3];
-const WAITS: [u8; 4] = [0, 3, 5, 8];
+/// The values behind each row of chips, in the order they are shown. Every
+/// age's own setting has a chip, so the sheet can always show what is on.
+pub const COUNTS: [u8; 4] = [0, 1, 2, 3];
+pub const WAITS: [u8; 6] = [0, 3, 4, 5, 6, 8];
 pub const SHOWS: [u8; 6] = [0, 1, 2, 3, 5, listen_core::calib::SHOW_ALWAYS];
 pub const SET_LENS: [u8; 6] = [0, 6, 8, 10, 12, 15];
 
@@ -327,7 +328,7 @@ fn game_panel(s: &Settings, i: usize) -> String {
         body.push_str(&row(
             "Glow after waiting",
             &format!("t:{i}:glow_wait"),
-            &["Never", "3 s", "5 s", "8 s"],
+            &["Never", "3 s", "4 s", "5 s", "6 s", "8 s"],
             idx(&WAITS, t.glow_wait),
         ));
         body.push_str(&row(
@@ -444,7 +445,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
 {auto}
 {sets}
 </section>
-<section><h3>Each game</h3><p class="blurb">Choosing an age resets these. Games move between "starts at" and "can get up to": closer after three right first time, back after two misses.</p>{games}</section>
+<section><h3>Each game</h3><p class="blurb">Choosing an age resets these and starts every game over. Games move between "starts at" and "can get up to": closer after three right first time, back after two misses. The next visit carries on from there.</p>{games}</section>
 </div>"#,
         len = s.note_len,
         auto = tog("tog:auto_next", "Next round starts by itself", s.auto_next),

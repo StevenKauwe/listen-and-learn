@@ -43,7 +43,19 @@ def check(browser, base, route):
     age = sheet.get_by_role("button", name="4", exact=True)
     press(age)
     expect(age).to_have_attribute("aria-pressed", "true")
-    press(sheet.get_by_role("switch", name="Reward chime"), "Space")
+    chime = sheet.get_by_role("switch", name="Reward chime")
+    press(chime, "Space")
+
+    # A half-confirmed reset is cancelled by any other choice.
+    reset = sheet.locator("#reset")
+    reset.click()
+    expect(reset).to_have_text("Tap again to reset")
+    chime.click()
+    expect(reset).to_have_text("Reset settings")
+    reset.click()
+    expect(reset).to_have_text("Tap again to reset")
+    expect(age).to_have_attribute("aria-pressed", "true")
+    chime.click()
 
     more = sheet.get_by_role("button", name=re.compile("More settings"))
     more.focus()

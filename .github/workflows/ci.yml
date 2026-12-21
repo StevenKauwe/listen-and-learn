@@ -70,7 +70,7 @@ jobs:
           rm binaryen.tgz binaryen.tgz.sha256
       - run: tools/build.sh
       - name: No relaxed SIMD (iPhone WebKit rejects it)
-        run: wasm-tools validate --features=-relaxed-simd dist/listen_web_bg.wasm
+        run: wasm-tools validate --features=-relaxed-simd dist/listen_web_bg.*.wasm
       - name: Browser interaction regressions
         run: |
           python3 -m venv "$RUNNER_TEMP/listen-browser"
@@ -78,12 +78,14 @@ jobs:
           "$RUNNER_TEMP/listen-browser/bin/python" -m playwright install --with-deps chromium
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/startup.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/offline_cache.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/release_change.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/optional_fonts.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tap_start.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/settings_dialog.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/free_play_voice.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/forgiving_answers.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tune_pairs.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/resume_level.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/drum_together.py
       - name: Size report
         run: |
@@ -91,7 +93,7 @@ jobs:
             echo "### Web build size"
             echo "| File | Bytes | gzip bytes |"
             echo "|---|---:|---:|"
-            for f in dist/index.html dist/listen_web.js dist/listen_web_bg.wasm; do
+            for f in dist/index.html dist/listen_web.*.js dist/listen_web_bg.*.wasm; do
               echo "| \`$f\` | $(stat -c %s "$f") | $(gzip -9 -c "$f" | wc -c) |"
             done
           } >> "$GITHUB_STEP_SUMMARY"

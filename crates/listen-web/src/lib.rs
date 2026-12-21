@@ -13,7 +13,8 @@ use listen_core::gate::{AnswerBurst, ANSWER_QUIET_MS};
 use listen_core::music::Sound;
 use listen_core::settings::{HOLD_HOME_MS, HOLD_SETTINGS_MS, NOTE_LEN};
 use listen_core::{
-    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Round, Settings, TouchGate, ALL,
+    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Progress, Round, Settings,
+    TouchGate, ALL,
 };
 use std::cell::RefCell;
 use view::{T_FULLSCREEN, T_LISTEN, T_TILE};
@@ -29,6 +30,7 @@ const STORE_KEY: &str = "listen-learn-settings";
 // independent, without changing the legacy settings encoding.
 const PLAY_VOICE_KEY: &str = "listen-learn-play-voice-v1";
 const DRUM_TOGETHER_KEY: &str = "listen-learn-drum-together-v1";
+const PROGRESS_KEY: &str = "listen-learn-progress-v1";
 /// Drift that cancels an adult hold (same as the tap tolerance).
 const HOLD_SLOP: f64 = 35.0;
 
@@ -120,6 +122,8 @@ struct App {
     root: Element,
     sheet: HtmlDialogElement,
     settings: Settings,
+    /// The rung each game was left on.
+    progress: Progress,
     audio: Option<Audio>,
     audio_failed: bool,
     gate: TouchGate,
@@ -221,6 +225,13 @@ pub fn start() -> Result<(), JsValue> {
             .map(|m| m.matches())
             .unwrap_or(false);
     let settings = load_settings(&win);
+    let progress = win
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|store| store.get_item(PROGRESS_KEY).ok().flatten())
+        .map(|text| Progress::decode(&text))
+        .unwrap_or_default();
 
     let app = App {
         win: win.clone(),
@@ -229,6 +240,7 @@ pub fn start() -> Result<(), JsValue> {
         root,
         sheet: sheet.clone(),
         settings,
+        progress,
         audio: None,
         audio_failed: false,
         gate: TouchGate::new(),
@@ -971,7 +983,8 @@ impl App {
         let targets = if g.free() || g.beat() {
             g.targets(tune.lo)
         } else {
-            let r = Round::new(g, self.settings.round_cfg(i), seed);
+            let from = self.progress.start(i, &tune);
+            let r = Round::resume(g, self.settings.round_cfg(i), from, seed);
             let t = r.targets();
             self.round = Some(r);
             t
@@ -1183,11 +1196,7 @@ impl App {
                         self.flash_class(&el, "poke", 500.0);
                     }
                 }
-                Effect::Step(level) => {
-                    self.body
-                        .set_attribute("data-step", &level.to_string())
-                        .ok();
-                }
+                Effect::Step(_) => {} // `sync` keeps the rung, up or down.
                 Effect::SetDone => {
                     self.set_msg(&format!("{}<span>All done!</span>", art::STAR), "yay");
                     self.body.set_attribute("data-set", "done").ok();
@@ -1241,6 +1250,15 @@ impl App {
             Phase::Wrong => "wrong",
         };
         self.body.set_attribute("data-phase", phase).ok();
+        self.body
+            .set_attribute("data-step", &r.level.to_string())
+            .ok();
+        // Not while the sheet is open: a choice there may start games over.
+        if let (Screen::Game(i), false) = (self.screen, self.sheet_open) {
+            if self.progress.note(i, &r.cfg.tune, r.level) {
+                self.save_progress();
+            }
+        }
         self.body
             .set_attribute("data-retry", if r.retry { "1" } else { "0" })
             .ok();
@@ -1792,6 +1810,18 @@ impl App {
         }
     }
 
+    fn save_progress(&self) {
+        if let Ok(Some(s)) = self.win.local_storage() {
+            let _ = s.set_item(PROGRESS_KEY, &self.progress.encode());
+        }
+    }
+
+    /// Every game starts at the beginning of its band again.
+    fn start_over(&mut self) {
+        self.progress = Progress::default();
+        self.save_progress();
+    }
+
     fn save_choice(&self, key: &str, enabled: bool) {
         if let Ok(Some(store)) = self.win.local_storage() {
             let _ = store.set_item(key, if enabled { "1" } else { "0" });
@@ -1853,6 +1883,8 @@ impl App {
         let act = b.get_attribute("data-act").unwrap_or_default();
         let parts: Vec<&str> = act.split(':').collect();
         let mut keep_scroll = true;
+        // Only the very next tap confirms a reset; any other control cancels it.
+        let confirmed = std::mem::take(&mut self.reset_armed);
         let mut focus = format!(r#"[data-act="{act}"]"#);
         match parts.as_slice() {
             ["close"] => return self.close_sheet(),
@@ -1867,6 +1899,7 @@ impl App {
             ["age", i] => {
                 if let Some(a) = i.parse::<usize>().ok().and_then(|i| Age::ALL.get(i)) {
                     self.settings.set_age(*a);
+                    self.start_over();
                 }
             }
             ["chord", i] => {
@@ -1923,18 +1956,18 @@ impl App {
                 }
             }
             ["reset"] => {
-                if !self.reset_armed {
+                if !confirmed {
                     self.reset_armed = true;
                     b.set_text_content(Some("Tap again to reset"));
                     return;
                 }
                 self.settings = Settings::default();
+                self.start_over();
                 self.save_choice(PLAY_VOICE_KEY, self.settings.play_voice);
                 self.save_choice(DRUM_TOGETHER_KEY, self.settings.drum_together);
                 if let Some(a) = &self.audio {
                     a.set_volume(self.settings.volume);
                 }
-                self.reset_armed = false;
             }
             _ => return,
         }
@@ -1990,9 +2023,6 @@ impl App {
 
 /// Apply one "More" panel chip to a tune; keeps lo ≤ hi.
 fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
-    const COUNTS: [u8; 4] = [0, 1, 2, 3];
-    const WAITS: [u8; 4] = [0, 3, 5, 8];
-    let shows = &view::SHOWS;
     let pick = |a: &[u8]| a.get(v).copied();
     match field {
         "lo" => {
@@ -2003,10 +2033,10 @@ fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
             t.hi = v as u8;
             t.lo = t.lo.min(t.hi);
         }
-        "show" => t.show = pick(shows).unwrap_or(t.show),
-        "glow_miss" => t.glow_miss = pick(&COUNTS).unwrap_or(t.glow_miss),
-        "glow_wait" => t.glow_wait = pick(&WAITS).unwrap_or(t.glow_wait),
-        "replay" => t.replay = pick(&COUNTS).unwrap_or(t.replay),
+        "show" => t.show = pick(&view::SHOWS).unwrap_or(t.show),
+        "glow_miss" => t.glow_miss = pick(&view::COUNTS).unwrap_or(t.glow_miss),
+        "glow_wait" => t.glow_wait = pick(&view::WAITS).unwrap_or(t.glow_wait),
+        "replay" => t.replay = pick(&view::COUNTS).unwrap_or(t.replay),
         _ => {}
     }
 }
@@ -2041,6 +2071,69 @@ mod tune_tests {
             );
             tune_set(&mut settings.tunes[i], "show", 2);
             assert_eq!(settings.tunes[i].show, 2);
+        }
+    }
+
+    /// Each row's chips as (selected, how many), for one open game.
+    fn selected_chips(settings: &Settings, open: usize) -> Vec<(String, usize)> {
+        let html = view::sheet(
+            settings,
+            None,
+            view::SheetView {
+                more: true,
+                open: Some(open),
+            },
+        );
+        html.split(r#"<div class="row-set"><h5>"#)
+            .skip(1)
+            .map(|row| {
+                let (label, rest) = row.split_once("</h5>").unwrap();
+                let chips = rest.split_once("</div>").unwrap().0;
+                (
+                    label.to_string(),
+                    chips.matches(r#"aria-pressed="true""#).count(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_age_shows_its_own_setting_in_every_row() {
+        for age in Age::ALL {
+            let mut settings = Settings::default();
+            settings.set_age(age);
+            for (i, game) in ALL.iter().enumerate() {
+                let rows = selected_chips(&settings, i);
+                assert!(!rows.is_empty());
+                for (label, selected) in rows {
+                    assert_eq!(selected, 1, "age {} {} {label}", age.label(), game.slug());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_wait_chip_sets_the_wait_it_names() {
+        let mut settings = Settings::default();
+        for (v, secs) in view::WAITS.iter().enumerate() {
+            tune_set(&mut settings.tunes[0], "glow_wait", v);
+            assert_eq!(settings.tunes[0].glow_wait, *secs);
+            let html = view::sheet(
+                &settings,
+                None,
+                view::SheetView {
+                    more: true,
+                    open: Some(0),
+                },
+            );
+            let name = if *secs == 0 {
+                "Never".to_string()
+            } else {
+                format!("{secs} s")
+            };
+            let chip =
+                format!(r#"data-act="t:0:glow_wait:{v}" aria-pressed="true">{name}</button>"#);
+            assert!(html.contains(&chip), "{chip}");
         }
     }
 }

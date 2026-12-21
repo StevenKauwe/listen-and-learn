@@ -13,7 +13,6 @@ import threading
 from playwright.async_api import async_playwright
 
 PREFIX = "/listen-and-learn"
-WASM = f"{PREFIX}/listen_web_bg.wasm"
 WORKER = f"{PREFIX}/sw.js"
 CACHE = "listen-learn-v1"
 SETTINGS = "listen-learn-settings"
@@ -30,7 +29,7 @@ class PagesHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(revision)
             return
-        if self.path == WASM and self.server.wasm_outage.is_set():
+        if self.path == self.server.wasm and self.server.wasm_outage.is_set():
             self.server.wasm_failures += 1
             self.send_error(503, "Fixture origin temporarily unavailable")
             return
@@ -45,7 +44,7 @@ class PagesHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-async def cached_wasm(page):
+async def cached_wasm(page, wasm):
     return await page.evaluate(
         """async ([cache, wasm]) => {
             const response = await (await caches.open(cache)).match(wasm);
@@ -58,7 +57,7 @@ async def cached_wasm(page):
                 sha: Array.from(digest, b => b.toString(16).padStart(2, '0')).join(''),
             };
         }""",
-        [CACHE, WASM],
+        [CACHE, wasm],
     )
 
 
@@ -141,8 +140,8 @@ async def check(browser, root, server, stop_origin):
         await healthy.get_by_role("button", name="Done", exact=True).tap()
         saved = await healthy.evaluate("key => localStorage.getItem(key)", SETTINGS)
         assert saved and "age=4\n" in saved
-        expected = {"status": 200, "sha": hashlib.sha256((root / "listen_web_bg.wasm").read_bytes()).hexdigest()}
-        seeded = await cached_wasm(healthy)
+        expected = {"status": 200, "sha": hashlib.sha256((root / Path(server.wasm).name).read_bytes()).hexdigest()}
+        seeded = await cached_wasm(healthy, server.wasm)
         assert seeded == expected, seeded
         print(f"Seeded 200; SHA-256 {seeded['sha']}; xylophone played", flush=True)
         await healthy.close()
@@ -153,7 +152,7 @@ async def check(browser, root, server, stop_origin):
         if played_during:
             await strike(during)
         assert server.wasm_failures == 1, f"expected one real WASM 503, saw {server.wasm_failures}"
-        after = await cached_wasm(during)
+        after = await cached_wasm(during, server.wasm)
         print(f"Uncached origin 503; CacheStorage now {after}; xylophone playable={played_during}", flush=True)
         await during.close()
 
@@ -174,6 +173,8 @@ async def check(browser, root, server, stop_origin):
 async def run(root):
     handler = functools.partial(PagesHandler, directory=root)
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        [wasm] = root.glob("listen_web_bg.*.wasm")
+        server.wasm = f"{PREFIX}/{wasm.name}"
         server.wasm_outage = threading.Event()
         server.replace_worker = threading.Event()
         server.wasm_failures = 0
