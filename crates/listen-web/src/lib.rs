@@ -532,7 +532,7 @@ impl App {
 
     fn on_down(&mut self, e: &PointerEvent) {
         self.unlock_audio();
-        if self.sheet_open {
+        if self.in_sheet() {
             return;
         }
         let Some(el) = target_el(e) else { return };
@@ -748,7 +748,7 @@ impl App {
 
     fn on_key(&mut self, e: &KeyboardEvent) {
         let key = e.key();
-        if self.sheet_open || (key != "Enter" && key != " ") {
+        if self.in_sheet() || (key != "Enter" && key != " ") {
             return;
         }
         let Some(el) = self.doc.active_element() else {
@@ -1763,8 +1763,16 @@ impl App {
         self.sheet_closed();
     }
 
-    /// Runs once per close: at once for our own controls, from the
-    /// dialog's `close` event when the browser closed it.
+    /// Whether input belongs to the sheet. The browser sends `close` a
+    /// moment after closing the sheet, so finish that close first: a touch
+    /// or key in between must not be lost.
+    fn in_sheet(&mut self) -> bool {
+        self.sheet_closed();
+        self.sheet_open
+    }
+
+    /// Runs once per close: at once for our own controls; when the browser
+    /// closed it, on the next input or the `close` event.
     fn sheet_closed(&mut self) {
         if !self.sheet_open || self.sheet.open() {
             return;
@@ -1821,7 +1829,7 @@ impl App {
 
     fn on_click(&mut self, e: &web_sys::MouseEvent) {
         let Some(el) = target_el(e) else { return };
-        if !self.sheet_open {
+        if !self.in_sheet() {
             if let Screen::Game(i) = self.screen {
                 if ALL[i].slug() == "play" {
                     if let Some(v) = el
