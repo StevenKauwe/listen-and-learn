@@ -5,10 +5,10 @@
 /* Layout: a nursery wall; every control is a painted wooden toy with real depth.
    Portrait and landscape keep controls in the top bar, leaving the rest for answers. */
 :root {
-  --wall: #D6E7E2; --wall-dot: #C5DCD5; --fg: #3A2E35; --fg-soft: #6E6068;
+  --wall: #D6E7E2; --wall-dot: #C5DCD5; --fg: #3A2E35; --fg-soft: #665961;
   --wood: #D9A46A; --wood-hi: #EECB98; --wood-side: #A06A3A;
   --cream: #FFF8EC; --ink: #2E2630; --shadow: rgba(46, 38, 48, .18);
-  --sheet: #FFFDF8; --sheet-fg: #3A2E35; --line: #E7DED5; --accent: #3E7FD6; --chip: #F1EAE2;
+  --sheet: #FFFDF8; --sheet-fg: #3A2E35; --line: #E7DED5; --accent: #2969BF; --red-text: #DE2E1D; --chip: #F1EAE2;
   --scrim: rgba(30, 24, 34, .45); --toy-filter: none;
   --do: #E5493A; --re: #F28A2E; --mi: #F4C430; --fa: #55AD4F; --sol: #3E7FD6; --la: #8C5BC8; --ti: #EC74A9;
   --t-notes: #FFD9BD; --t-birdfish: #BFE3F2; --t-twins: #FBE7A1; --t-stairs: #D3E8BC;
@@ -21,14 +21,14 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --wall: #1E2637; --wall-dot: #253048; --fg: #F3EADF; --fg-soft: #B9AFA8;
   --wood: #B98654; --wood-hi: #D3A676; --wood-side: #73492A; --shadow: rgba(0, 0, 0, .42);
-  --sheet: #273045; --sheet-fg: #F3EADF; --line: #3A4560; --accent: #86B6F2; --chip: #33405A;
+  --sheet: #273045; --sheet-fg: #F3EADF; --line: #3A4560; --accent: #86B6F2; --red-text: #EB7569; --chip: #33405A;
   --scrim: rgba(0, 0, 0, .55); --toy-filter: brightness(.9) saturate(.95); --stick: #D9B48A;
   --sky-1: #6FA9CB; --sky-2: #A9CFE2; --sea-1: #2F78AE; --sea-2: #1C4C7A; color-scheme: dark;
 } }
 :root[data-theme="dark"] {
   --wall: #1E2637; --wall-dot: #253048; --fg: #F3EADF; --fg-soft: #B9AFA8;
   --wood: #B98654; --wood-hi: #D3A676; --wood-side: #73492A; --shadow: rgba(0, 0, 0, .42);
-  --sheet: #273045; --sheet-fg: #F3EADF; --line: #3A4560; --accent: #86B6F2; --chip: #33405A;
+  --sheet: #273045; --sheet-fg: #F3EADF; --line: #3A4560; --accent: #86B6F2; --red-text: #EB7569; --chip: #33405A;
   --scrim: rgba(0, 0, 0, .55); --toy-filter: brightness(.9) saturate(.95); --stick: #D9B48A;
   --sky-1: #6FA9CB; --sky-2: #A9CFE2; --sea-1: #2F78AE; --sea-2: #1C4C7A; color-scheme: dark;
 }
@@ -74,13 +74,13 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .knob.holding .ring circle { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset var(--hold, 2s) linear; }
 .knob.nudge::after {
   content: "Hold"; position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
-  font: 800 .85rem var(--font-display); color: var(--cream); background: var(--fg); padding: 4px 10px; border-radius: 99px;
+  font: 800 .85rem var(--font-display); color: var(--wall); background: var(--fg); padding: 4px 10px; border-radius: 99px;
   animation: fade-in .2s; z-index: 3; white-space: nowrap;
 }
 .screen.home .knob.gear.nudge::after { left: auto; right: 0; transform: none; }
 
 .brand { margin: 0; font: 800 clamp(1.5rem, 6.6vw, 2.2rem)/1 var(--font-display); letter-spacing: .01em; text-wrap: balance; text-align: center; }
-.brand i { font-style: normal; color: var(--do); }
+.brand i { font-style: normal; color: var(--red-text); }
 
 /* ---------- home: the toy shelf ---------- */
 .screen.home { grid-template-rows: auto minmax(0, 1fr) auto auto; }
@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .game { grid-template-rows: 56px minmax(0, 1fr); grid-template-areas: "top" "stage"; }
 .game .top { grid-area: top; }
 .status { flex: 1; min-width: 0; background: transparent; color: inherit; display: grid; gap: 4px; min-height: 48px; border-radius: 12px; }
-.status small { font-size: .75rem; opacity: .7; }
+.status small { font-size: .75rem; opacity: .74; }
 .game.free .status { pointer-events: none; }
 .play-sounds {
   display: flex; gap: 4px; padding: 3px; border-radius: 24px; background: var(--chip);
@@ -310,7 +310,7 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 .slider input { width: 100%; accent-color: var(--accent); }
 .slider output { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-soft); }
 .fine p { margin: 0; color: var(--fg-soft); font-size: .9rem; max-width: 60ch; }
-.reset { justify-self: start; font: 700 .95rem var(--font-body); color: var(--do); padding: 6px 0; }
+.reset { justify-self: start; font: 700 .95rem var(--font-body); color: var(--red-text); padding: 6px 0; }
 
 /* ---------- landscape ---------- */
 @media (orientation: landscape) {

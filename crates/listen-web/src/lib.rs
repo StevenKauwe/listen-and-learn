@@ -2172,3 +2172,68 @@ mod tune_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod contrast_tests {
+    const PAGE: &str = include_str!("../../../web/app.html");
+
+    /// A colour token from one theme's CSS block, each channel 0 to 1.
+    fn token(theme: &str, name: &str) -> [f64; 3] {
+        let key = format!("--{name}: #");
+        let hex = &theme.split_once(&key).expect(name).1[..6];
+        [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap() as f64 / 255.0)
+    }
+
+    fn luminance(c: [f64; 3]) -> f64 {
+        let [r, g, b] = c.map(|v| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /// WCAG 2 contrast of text, at `alpha`, over its background.
+    fn contrast(text: [f64; 3], alpha: f64, back: [f64; 3]) -> f64 {
+        let mixed = [0, 1, 2].map(|i| text[i] * alpha + back[i] * (1.0 - alpha));
+        let (a, b) = (luminance(mixed), luminance(back));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn text_colours_meet_wcag_aa_in_both_themes() {
+        let block = |start: &str| {
+            let css = PAGE.split_once(start).expect(start).1;
+            css.split_once('}').unwrap().0
+        };
+        // (text, opacity, background, needed): 3 is for large bold text.
+        let pairs = [
+            ("fg", 1.0, "wall-dot", 4.5),
+            ("fg", 0.74, "wall-dot", 4.5), // "Hear again"
+            ("fg-soft", 1.0, "wall-dot", 4.5),
+            ("fg-soft", 1.0, "sheet", 4.5),
+            ("fg-soft", 1.0, "chip", 4.5),
+            ("red-text", 1.0, "wall-dot", 3.0), // the "&" in the title
+            ("red-text", 1.0, "sheet", 4.5),
+            ("accent", 1.0, "sheet", 4.5),
+            ("accent", 1.0, "chip", 4.5),
+            ("sheet", 1.0, "accent", 4.5),
+            ("sheet-fg", 1.0, "chip", 4.5),
+            ("wall", 1.0, "fg", 4.5), // the "Hold" hint and the toast
+        ];
+        assert!(PAGE.contains(".status small { font-size: .75rem; opacity: .74; }"));
+        for start in [
+            ":root {",
+            r#":root:not([data-theme="light"]) {"#,
+            r#":root[data-theme="dark"] {"#,
+        ] {
+            let theme = block(start);
+            for (text, alpha, back, needed) in pairs {
+                let got = contrast(token(theme, text), alpha, token(theme, back));
+                assert!(got >= needed, "{start} {text} on {back}: {got:.2}");
+            }
+        }
+    }
+}
