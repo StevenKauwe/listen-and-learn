@@ -33,7 +33,6 @@
   --sky-1: #6FA9CB; --sky-2: #A9CFE2; --sea-1: #2F78AE; --sea-2: #1C4C7A; color-scheme: dark;
 }
 
-[hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 body {
   margin: 0; color: var(--fg); font-family: var(--font-body);
@@ -257,7 +256,10 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- adult sheet ---------- */
-#sheet { position: fixed; inset: 0; z-index: 10; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
+/* The dialog fills the screen and paints its own scrim, so a tap on it is a tap outside the sheet. */
+#sheet { inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 0; overflow: hidden; background: var(--scrim); }
+#sheet[open] { display: flex; align-items: flex-end; justify-content: center; }
+#sheet::backdrop { background: none; }
 .sheet {
   width: min(560px, 100%); max-height: 92dvh; box-sizing: border-box; display: flex; flex-direction: column;
   background: var(--sheet); color: var(--sheet-fg); border-radius: 24px 24px 0 0;
@@ -265,9 +267,9 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
   box-shadow: 0 -10px 30px var(--shadow); font: 600 1rem/1.4 var(--font-body); animation: rise .25s ease-out;
 }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.sheet h2 { margin: 0; font: 800 1.5rem var(--font-display); }
+.sheet h2 { margin: 0; font: 800 1.5rem var(--font-display); outline: none; }
 .sheet .done { font: 800 1rem var(--font-body); background: var(--accent); color: var(--sheet); padding: 9px 18px; border-radius: 99px; touch-action: manipulation; }
-.sheet-scroll { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; gap: 20px; padding: 14px 2px 8px; -webkit-overflow-scrolling: touch; }
+.sheet-scroll { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; gap: 20px; margin: 0 -6px; padding: 14px 8px 8px; -webkit-overflow-scrolling: touch; }
 .sheet-scroll * { touch-action: pan-y; }
 .sheet section { display: grid; gap: 12px; }
 .sheet h3 { margin: 0; font: 800 .78rem var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--fg-soft); }
@@ -365,7 +367,7 @@ body[data-phase="ready"] .stage, body[data-phase="question"] .stage { filter: sa
 <div id="app"><p class="boot" id="boot">Listen &amp; Learn</p></div>
 <div id="fx"></div>
 <div id="toast" role="status"></div>
-<div id="sheet" hidden><div class="sheet" role="dialog" aria-label="Grown-up settings" id="sheet-body"></div></div>
+<dialog id="sheet" aria-label="Grown-up settings"><div class="sheet" id="sheet-body"></div></dialog>
 <script type="module">
 import init from "./listen_web.js";
 // A parser-inserted stylesheet would delay both the first paint and this

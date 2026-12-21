@@ -20,7 +20,8 @@ use view::{T_FULLSCREEN, T_LISTEN, T_TILE};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 use web_sys::{
-    Document, Element, HtmlElement, HtmlInputElement, KeyboardEvent, PointerEvent, Window,
+    Document, Element, HtmlDialogElement, HtmlElement, HtmlInputElement, KeyboardEvent,
+    PointerEvent, Window,
 };
 
 const STORE_KEY: &str = "listen-learn-settings";
@@ -117,6 +118,7 @@ struct App {
     doc: Document,
     body: HtmlElement,
     root: Element,
+    sheet: HtmlDialogElement,
     settings: Settings,
     audio: Option<Audio>,
     audio_failed: bool,
@@ -200,6 +202,10 @@ pub fn start() -> Result<(), JsValue> {
     let doc = win.document().ok_or("no document")?;
     let body = doc.body().ok_or("no body")?;
     let root = doc.get_element_by_id("app").ok_or("no #app")?;
+    let sheet: HtmlDialogElement = doc
+        .get_element_by_id("sheet")
+        .ok_or("no #sheet")?
+        .dyn_into()?;
     let nav: JsValue = win.navigator().into();
     let ua = win.navigator().user_agent().unwrap_or_default();
     let touch_points = get(&nav, "maxTouchPoints").as_f64().unwrap_or(0.0);
@@ -221,6 +227,7 @@ pub fn start() -> Result<(), JsValue> {
         doc: doc.clone(),
         body,
         root,
+        sheet: sheet.clone(),
         settings,
         audio: None,
         audio_failed: false,
@@ -334,6 +341,10 @@ pub fn start() -> Result<(), JsValue> {
     listen(d, "input", true, |e: web_sys::Event| {
         with(|a| a.on_input(&e));
     });
+    // The browser closes the sheet itself on Escape or Android's back.
+    listen(&sheet, "close", true, |_: web_sys::Event| {
+        with(|a| a.sheet_closed());
+    });
 
     with(|a| {
         a.body.set_attribute("data-errors", "0").ok();
@@ -353,6 +364,15 @@ fn in_sheet_scroll(e: &web_sys::Event) -> bool {
 
 fn target_el(e: &web_sys::Event) -> Option<Element> {
     e.target().and_then(|t| t.dyn_into::<Element>().ok())
+}
+
+/// Focus the first match under `root`; false if there is none.
+fn focus_in(root: &Element, selector: &str) -> bool {
+    root.query_selector(selector)
+        .ok()
+        .flatten()
+        .and_then(|el| el.dyn_into::<HtmlElement>().ok())
+        .is_some_and(|el| el.focus().is_ok())
 }
 
 fn data_t(el: &Element) -> Option<(Element, u8)> {
@@ -728,13 +748,7 @@ impl App {
 
     fn on_key(&mut self, e: &KeyboardEvent) {
         let key = e.key();
-        if self.sheet_open {
-            if key == "Escape" {
-                self.close_sheet();
-            }
-            return;
-        }
-        if key != "Enter" && key != " " {
+        if self.sheet_open || (key != "Enter" && key != " ") {
             return;
         }
         let Some(el) = self.doc.active_element() else {
@@ -1722,33 +1736,46 @@ impl App {
             more: false,
             open: self.current_game(),
         };
-        self.render_sheet();
-        if let Some(s) = self.doc.get_element_by_id("sheet") {
-            s.remove_attribute("hidden").ok();
-        }
+        // Modal: the browser keeps focus and screen readers in the sheet.
+        self.sheet.show_modal().ok();
+        self.render_sheet("h2");
         self.sheet_open = true;
         self.reset_armed = false;
     }
 
-    fn render_sheet(&self) {
+    /// Rebuild the sheet and put focus on `focus`, or on the heading if
+    /// that control is gone: the rebuild removes whatever had it.
+    fn render_sheet(&self, focus: &str) {
         if let Some(b) = self.doc.get_element_by_id("sheet-body") {
             b.set_inner_html(&view::sheet(
                 &self.settings,
                 self.current_game(),
                 self.sheet_view,
             ));
+            if !focus_in(&b, focus) {
+                focus_in(&b, "h2");
+            }
         }
     }
 
     fn close_sheet(&mut self) {
-        if let Some(s) = self.doc.get_element_by_id("sheet") {
-            s.set_attribute("hidden", "").ok();
+        self.sheet.close();
+        self.sheet_closed();
+    }
+
+    /// Runs once per close: at once for our own controls, from the
+    /// dialog's `close` event when the browser closed it.
+    fn sheet_closed(&mut self) {
+        if !self.sheet_open || self.sheet.open() {
+            return;
         }
         self.sheet_open = false;
         self.save();
         if let Screen::Game(i) = self.screen {
             self.enter_game(i);
         }
+        // Back to the gear that opened it (a game was just drawn afresh).
+        focus_in(&self.root, r#"[data-hold="gear"]"#);
     }
 
     fn save(&self) {
@@ -1818,6 +1845,7 @@ impl App {
         let act = b.get_attribute("data-act").unwrap_or_default();
         let parts: Vec<&str> = act.split(':').collect();
         let mut keep_scroll = true;
+        let mut focus = format!(r#"[data-act="{act}"]"#);
         match parts.as_slice() {
             ["close"] => return self.close_sheet(),
             ["more"] => {
@@ -1867,6 +1895,8 @@ impl App {
                 if let Ok(i) = i.parse::<usize>() {
                     if i < ALL.len() {
                         self.settings.to_preset(i);
+                        // This button goes away; stay on its game.
+                        focus = format!(r#"[data-act="open:{i}"]"#);
                     }
                 }
             }
@@ -1909,7 +1939,7 @@ impl App {
             .flatten()
             .filter(|_| keep_scroll)
             .map(|s| s.scroll_top());
-        self.render_sheet();
+        self.render_sheet(&focus);
         if let (Some(top), Some(s)) = (
             scroll,
             self.doc.query_selector(".sheet-scroll").ok().flatten(),

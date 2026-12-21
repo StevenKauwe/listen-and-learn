@@ -388,7 +388,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
             String::new()
         };
         return format!(
-            r#"<div class="sheet-head"><h2>Grown-ups</h2>{done}</div>
+            r#"<div class="sheet-head"><h2 tabindex="-1">Grown-ups</h2>{done}</div>
 <div class="sheet-scroll">
 <section><h3>Child's age</h3><div class="ages">{}</div><p class="blurb">{}</p></section>
 <section><h3>Sound</h3>
@@ -437,7 +437,7 @@ pub fn sheet(s: &Settings, current: Option<usize>, v: SheetView) -> String {
         ));
     }
     format!(
-        r#"<div class="sheet-head"><button class="back" data-act="more">‹ Back</button><h2>More</h2>{done}</div>
+        r#"<div class="sheet-head"><button class="back" data-act="more">‹ Back</button><h2 tabindex="-1">More</h2>{done}</div>
 <div class="sheet-scroll">
 <section><h3>Every game</h3>
 <label class="slider" for="s-len"><span>Note length</span><input id="s-len" type="range" min="0.8" max="2" step="0.1" value="{len:.1}"><output id="o-len">{len:.1} s</output></label>
