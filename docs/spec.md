@@ -214,14 +214,14 @@ Simple panel:
 | Sing note names | on | on/off |
 | Reward chime | on | on/off |
 | More settings | | opens the panel below; notes how many games were changed by hand |
-| Reset settings | | two taps to confirm |
+| Reset settings | | two taps to confirm; tapping anything else in between cancels |
 
 More panel: note length (1.2 s, 0.8–2.0 s); next round starts by itself
 (on); rest after this many rights (age preset; never, 6, 8, 10, 12, 15).
 Then one row per game (the current one first and open), marked "changed"
 when it differs from the age preset, with: starts at and can get up to
 (ladder rungs), show the answer for 0/1/2/3/5 rounds or always, then
-light it while it plays, glow after 0–3 misses, glow after 0/3/5/8 s,
+light it while it plays, glow after 0–3 misses, glow after 0/3/4/5/6/8 s,
 replay after 0–3 misses, and "back to the age setting". Free play shows
 its rung and "notes at once" (1 · 2 · 3 · 5 · 10, default 5); Drum along
 its rung and "count beats in a row" (off at 2–3, on at 4 and 5+).
