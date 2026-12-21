@@ -50,8 +50,8 @@ async def check(browser, url, fail_wasm):
                 await route.continue_()
             requested.set()
 
-        await page.route("**/listen_web.js", load_js)
-        await page.route("**/listen_web_bg.wasm", load_wasm)
+        await page.route("**/listen_web.*.js", load_js)
+        await page.route("**/listen_web_bg.*.wasm", load_wasm)
         response = await page.goto(url + "#play", wait_until="commit")
         assert response.ok
         await asyncio.wait_for(requested.wait(), timeout=8)

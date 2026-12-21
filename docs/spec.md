@@ -235,7 +235,9 @@ its rung and "count beats in a row" (off at 2–3, on at 4 and 5+).
 - A screen wake lock is requested while a game is open and re-requested
   when the page becomes visible; refusal is ignored.
 - Installable PWA (manifest, icons, `standalone`). A service worker serves
-  the last good copy offline (network first). A hosted page in Safari
+  the last good copy offline (network first). The site's code files carry a
+  version in their names, taken from their contents, so a page only ever
+  loads the code it was built with, even across a release. A hosted page in Safari
   cannot remove the browser chrome; only the Home Screen app can.
 - The claude.ai artifact build has no service worker (the frame forbids
   it) and no PWA install; everything else is identical.

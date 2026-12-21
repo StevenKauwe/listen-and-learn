@@ -13,9 +13,24 @@ if [ -n "$OPT" ]; then
   "$OPT" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
     --enable-mutable-globals -o dist/listen_web_bg.wasm dist/listen_web_bg.wasm
 fi
-cp web/manifest.webmanifest web/sw.js dist/
+cp web/manifest.webmanifest dist/
 cp -r web/icons dist/
-# Static site: a real document head around the shared page body.
+# claude.ai artifact: the host supplies the document skeleton and publishes
+# all three files together, so their names stay plain.
+cp web/app.html dist/artifact/index.html
+cp dist/listen_web.js dist/listen_web_bg.wasm dist/artifact/
+# Static site: the page names this exact build of its code. A browser holding
+# an older page can never pair it with newer code, or the other way round.
+VERSION="$(cat dist/listen_web.js dist/listen_web_bg.wasm | shasum -a 256 | cut -c1-12)"
+versioned() {
+  sed -e "s|listen_web\.js|listen_web.$VERSION.js|g" \
+      -e "s|listen_web_bg\.wasm|listen_web_bg.$VERSION.wasm|g" "$@"
+}
+versioned dist/listen_web.js > "dist/listen_web.$VERSION.js"
+rm dist/listen_web.js
+mv dist/listen_web_bg.wasm "dist/listen_web_bg.$VERSION.wasm"
+versioned web/sw.js > dist/sw.js
+# A real document head around the shared page body.
 {
   cat <<'HEAD'
 <!doctype html>
@@ -42,8 +57,5 @@ HEAD
   sed -e 's|^init().catch|init({module_or_path: appWasmResponse}).catch|' \
       -e 's|</script>|if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});\n</script>|' web/app.html
   printf '</html>\n'
-} > dist/index.html
-# claude.ai artifact: the host supplies the document skeleton.
-cp web/app.html dist/artifact/index.html
-cp dist/listen_web.js dist/listen_web_bg.wasm dist/artifact/
-ls -l dist/listen_web_bg.wasm dist/listen_web.js
+} | versioned > dist/index.html
+ls -l dist/listen_web*
