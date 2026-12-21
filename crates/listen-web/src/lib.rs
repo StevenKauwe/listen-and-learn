@@ -1853,6 +1853,8 @@ impl App {
         let act = b.get_attribute("data-act").unwrap_or_default();
         let parts: Vec<&str> = act.split(':').collect();
         let mut keep_scroll = true;
+        // Only the very next tap confirms a reset; any other control cancels it.
+        let confirmed = std::mem::take(&mut self.reset_armed);
         let mut focus = format!(r#"[data-act="{act}"]"#);
         match parts.as_slice() {
             ["close"] => return self.close_sheet(),
@@ -1923,7 +1925,7 @@ impl App {
                 }
             }
             ["reset"] => {
-                if !self.reset_armed {
+                if !confirmed {
                     self.reset_armed = true;
                     b.set_text_content(Some("Tap again to reset"));
                     return;
@@ -1934,7 +1936,6 @@ impl App {
                 if let Some(a) = &self.audio {
                     a.set_volume(self.settings.volume);
                 }
-                self.reset_armed = false;
             }
             _ => return,
         }
@@ -1990,9 +1991,6 @@ impl App {
 
 /// Apply one "More" panel chip to a tune; keeps lo ≤ hi.
 fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
-    const COUNTS: [u8; 4] = [0, 1, 2, 3];
-    const WAITS: [u8; 4] = [0, 3, 5, 8];
-    let shows = &view::SHOWS;
     let pick = |a: &[u8]| a.get(v).copied();
     match field {
         "lo" => {
@@ -2003,10 +2001,10 @@ fn tune_set(t: &mut listen_core::Tune, field: &str, v: usize) {
             t.hi = v as u8;
             t.lo = t.lo.min(t.hi);
         }
-        "show" => t.show = pick(shows).unwrap_or(t.show),
-        "glow_miss" => t.glow_miss = pick(&COUNTS).unwrap_or(t.glow_miss),
-        "glow_wait" => t.glow_wait = pick(&WAITS).unwrap_or(t.glow_wait),
-        "replay" => t.replay = pick(&COUNTS).unwrap_or(t.replay),
+        "show" => t.show = pick(&view::SHOWS).unwrap_or(t.show),
+        "glow_miss" => t.glow_miss = pick(&view::COUNTS).unwrap_or(t.glow_miss),
+        "glow_wait" => t.glow_wait = pick(&view::WAITS).unwrap_or(t.glow_wait),
+        "replay" => t.replay = pick(&view::COUNTS).unwrap_or(t.replay),
         _ => {}
     }
 }
@@ -2041,6 +2039,69 @@ mod tune_tests {
             );
             tune_set(&mut settings.tunes[i], "show", 2);
             assert_eq!(settings.tunes[i].show, 2);
+        }
+    }
+
+    /// Each row's chips as (selected, how many), for one open game.
+    fn selected_chips(settings: &Settings, open: usize) -> Vec<(String, usize)> {
+        let html = view::sheet(
+            settings,
+            None,
+            view::SheetView {
+                more: true,
+                open: Some(open),
+            },
+        );
+        html.split(r#"<div class="row-set"><h5>"#)
+            .skip(1)
+            .map(|row| {
+                let (label, rest) = row.split_once("</h5>").unwrap();
+                let chips = rest.split_once("</div>").unwrap().0;
+                (
+                    label.to_string(),
+                    chips.matches(r#"aria-pressed="true""#).count(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_age_shows_its_own_setting_in_every_row() {
+        for age in Age::ALL {
+            let mut settings = Settings::default();
+            settings.set_age(age);
+            for (i, game) in ALL.iter().enumerate() {
+                let rows = selected_chips(&settings, i);
+                assert!(!rows.is_empty());
+                for (label, selected) in rows {
+                    assert_eq!(selected, 1, "age {} {} {label}", age.label(), game.slug());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_wait_chip_sets_the_wait_it_names() {
+        let mut settings = Settings::default();
+        for (v, secs) in view::WAITS.iter().enumerate() {
+            tune_set(&mut settings.tunes[0], "glow_wait", v);
+            assert_eq!(settings.tunes[0].glow_wait, *secs);
+            let html = view::sheet(
+                &settings,
+                None,
+                view::SheetView {
+                    more: true,
+                    open: Some(0),
+                },
+            );
+            let name = if *secs == 0 {
+                "Never".to_string()
+            } else {
+                format!("{secs} s")
+            };
+            let chip =
+                format!(r#"data-act="t:0:glow_wait:{v}" aria-pressed="true">{name}</button>"#);
+            assert!(html.contains(&chip), "{chip}");
         }
     }
 }
