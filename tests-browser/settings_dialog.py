@@ -66,6 +66,22 @@ def check(browser, base, route):
     expect(gear).to_be_focused()
     open_sheet()
     expect(age).to_have_attribute("aria-pressed", "true")
+    # However the sheet closes, a key pressed before the browser sends its late
+    # `close` event must count, and that event must not undo it.
+    for how in ["sheet.close()", "sheet.querySelector('[data-act=close]').click()", "sheet.click()"]:
+        reopened = page.evaluate("""async how => {
+            const sheet = document.getElementById("sheet");
+            const closed = new Promise(done => sheet.addEventListener("close", done, { once: true }));
+            new Function("sheet", how)(sheet);
+            const shut = !sheet.open;
+            document.querySelector('[data-hold="gear"]').focus();
+            document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+            const now = sheet.open;
+            await closed;
+            return [shut, now, sheet.open];
+        }""", how)
+        assert reopened == [True, True, True], (how, reopened)
+        expect(sheet.get_by_role("heading", name="Grown-ups")).to_be_focused()
     sheet.get_by_role("button", name="Done").click()
     expect(sheet).to_be_hidden()
     expect(gear).to_be_focused()
