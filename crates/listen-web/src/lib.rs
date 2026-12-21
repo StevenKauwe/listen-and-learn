@@ -13,7 +13,8 @@ use listen_core::gate::{AnswerBurst, ANSWER_QUIET_MS};
 use listen_core::music::Sound;
 use listen_core::settings::{HOLD_HOME_MS, HOLD_SETTINGS_MS, NOTE_LEN};
 use listen_core::{
-    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Round, Settings, TouchGate, ALL,
+    by_slug, Age, Bars, Decision, Effect, Event, Fingers, Phase, Progress, Round, Settings,
+    TouchGate, ALL,
 };
 use std::cell::RefCell;
 use view::{T_FULLSCREEN, T_LISTEN, T_TILE};
@@ -29,6 +30,7 @@ const STORE_KEY: &str = "listen-learn-settings";
 // independent, without changing the legacy settings encoding.
 const PLAY_VOICE_KEY: &str = "listen-learn-play-voice-v1";
 const DRUM_TOGETHER_KEY: &str = "listen-learn-drum-together-v1";
+const PROGRESS_KEY: &str = "listen-learn-progress-v1";
 /// Drift that cancels an adult hold (same as the tap tolerance).
 const HOLD_SLOP: f64 = 35.0;
 
@@ -120,6 +122,8 @@ struct App {
     root: Element,
     sheet: HtmlDialogElement,
     settings: Settings,
+    /// The rung each game was left on.
+    progress: Progress,
     audio: Option<Audio>,
     audio_failed: bool,
     gate: TouchGate,
@@ -221,6 +225,13 @@ pub fn start() -> Result<(), JsValue> {
             .map(|m| m.matches())
             .unwrap_or(false);
     let settings = load_settings(&win);
+    let progress = win
+        .local_storage()
+        .ok()
+        .flatten()
+        .and_then(|store| store.get_item(PROGRESS_KEY).ok().flatten())
+        .map(|text| Progress::decode(&text))
+        .unwrap_or_default();
 
     let app = App {
         win: win.clone(),
@@ -229,6 +240,7 @@ pub fn start() -> Result<(), JsValue> {
         root,
         sheet: sheet.clone(),
         settings,
+        progress,
         audio: None,
         audio_failed: false,
         gate: TouchGate::new(),
@@ -971,7 +983,8 @@ impl App {
         let targets = if g.free() || g.beat() {
             g.targets(tune.lo)
         } else {
-            let r = Round::new(g, self.settings.round_cfg(i), seed);
+            let from = self.progress.start(i, &tune);
+            let r = Round::resume(g, self.settings.round_cfg(i), from, seed);
             let t = r.targets();
             self.round = Some(r);
             t
@@ -1183,11 +1196,7 @@ impl App {
                         self.flash_class(&el, "poke", 500.0);
                     }
                 }
-                Effect::Step(level) => {
-                    self.body
-                        .set_attribute("data-step", &level.to_string())
-                        .ok();
-                }
+                Effect::Step(_) => {} // `sync` keeps the rung, up or down.
                 Effect::SetDone => {
                     self.set_msg(&format!("{}<span>All done!</span>", art::STAR), "yay");
                     self.body.set_attribute("data-set", "done").ok();
@@ -1241,6 +1250,15 @@ impl App {
             Phase::Wrong => "wrong",
         };
         self.body.set_attribute("data-phase", phase).ok();
+        self.body
+            .set_attribute("data-step", &r.level.to_string())
+            .ok();
+        // Not while the sheet is open: a choice there may start games over.
+        if let (Screen::Game(i), false) = (self.screen, self.sheet_open) {
+            if self.progress.note(i, &r.cfg.tune, r.level) {
+                self.save_progress();
+            }
+        }
         self.body
             .set_attribute("data-retry", if r.retry { "1" } else { "0" })
             .ok();
@@ -1792,6 +1810,18 @@ impl App {
         }
     }
 
+    fn save_progress(&self) {
+        if let Ok(Some(s)) = self.win.local_storage() {
+            let _ = s.set_item(PROGRESS_KEY, &self.progress.encode());
+        }
+    }
+
+    /// Every game starts at the beginning of its band again.
+    fn start_over(&mut self) {
+        self.progress = Progress::default();
+        self.save_progress();
+    }
+
     fn save_choice(&self, key: &str, enabled: bool) {
         if let Ok(Some(store)) = self.win.local_storage() {
             let _ = store.set_item(key, if enabled { "1" } else { "0" });
@@ -1869,6 +1899,7 @@ impl App {
             ["age", i] => {
                 if let Some(a) = i.parse::<usize>().ok().and_then(|i| Age::ALL.get(i)) {
                     self.settings.set_age(*a);
+                    self.start_over();
                 }
             }
             ["chord", i] => {
@@ -1931,6 +1962,7 @@ impl App {
                     return;
                 }
                 self.settings = Settings::default();
+                self.start_over();
                 self.save_choice(PLAY_VOICE_KEY, self.settings.play_voice);
                 self.save_choice(DRUM_TOGETHER_KEY, self.settings.drum_together);
                 if let Some(a) = &self.audio {

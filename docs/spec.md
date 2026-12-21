@@ -122,7 +122,10 @@ Every question game runs the same machine (`listen-core::round`).
     each needed two misses bring back one shown answer.
 - Adaptive rung: three first-try rights step one rung harder, a question
   needing two misses one rung easier, always within the tune's band and
-  never changing the targets on screen.
+  never changing the targets on screen. The next visit to the game starts
+  on the rung the last one ended on (`listen-core::progress`), with the
+  same help as any visit. Choosing an age, resetting the settings or
+  changing the game's band starts at the band's beginning.
 - Waits carry a sequence number; a stale timer never advances a round.
 - Audio that fails to start or stops returns to Ready with a visible retry
   ("Tap again"); answers never open after an audio failure.
