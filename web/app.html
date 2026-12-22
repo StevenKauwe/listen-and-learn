@@ -58,7 +58,9 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .screen { flex: 1; min-height: 0; display: grid; gap: 14px; }
 
 /* ---------- top bar & wooden knobs ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 56px; }
+/* Above the games and tiles, which paint later in layers up to 1: the "Hold"
+   hint hangs down over them. */
+.top { z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 56px; }
 .knob, .knob-space { flex: none; width: 52px; height: 52px; }
 .knob {
   position: relative; border-radius: 50%; display: grid; place-items: center;
@@ -75,7 +77,8 @@ button { font: inherit; color: inherit; border: 0; padding: 0; background: none;
 .knob.nudge::after {
   content: "Hold"; position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
   font: 800 .85rem var(--font-display); color: var(--wall); background: var(--fg); padding: 4px 10px; border-radius: 99px;
-  animation: fade-in .2s; z-index: 3; white-space: nowrap;
+  animation: fade-in .2s; white-space: nowrap;
+  pointer-events: none; /* a tap on the hint reaches the picture under it */
 }
 .screen.home .knob.gear.nudge::after { left: auto; right: 0; transform: none; }
 
