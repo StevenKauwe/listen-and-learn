@@ -195,7 +195,8 @@ purpose to point at the answer.
 - Each game is its own route: `#notes`, `#birdfish`, `#twins`, `#stairs`,
   `#echo`, `#tempo`, `#loud`, `#who`, `#drum`, `#play` (bare hash tokens).
   No hash = home.
-- Back to home: hold the house button 1.5 s. A short tap shows "Hold".
+- Back to home: hold the house button 1.5 s. A short tap shows "Hold"
+  on top of the game; taps on the hint still reach the picture under it.
 - Adult settings: hold the gear 2 s (home and every game). A short tap
   shows "Hold".
 - Both holds show a filling ring and cancel if the finger drifts > 35 px.
