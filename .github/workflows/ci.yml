@@ -87,6 +87,7 @@ jobs:
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/tune_pairs.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/resume_level.py
           "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/drum_together.py
+          "$RUNNER_TEMP/listen-browser/bin/python" tests-browser/wake_lock.py
       - name: Size report
         run: |
           {

@@ -185,6 +185,8 @@ Bars shorten from Do upward and rest on converging rails, like a real
 xylophone. Touch depresses a target; right answers hop and scatter a few
 stars; wrong answers wiggle. No flashing, no buzzers, no failure screens.
 `prefers-reduced-motion` turns animation off.
+Text meets WCAG AA contrast in both themes, except on choices dimmed on
+purpose to point at the answer.
 
 ### 2.5 Screens and navigation
 
@@ -242,6 +244,9 @@ its rung and "count beats in a row" (off at 2–3, on at 4 and 5+).
   version in their names, taken from their contents, so a page only ever
   loads the code it was built with, even across a release. A hosted page in Safari
   cannot remove the browser chrome; only the Home Screen app can.
+- If the app can't start, the page says whether its files didn't load
+  (check the connection) or the browser can't run them (update it), with a
+  "Try again" button that reloads.
 - The claude.ai artifact build has no service worker (the frame forbids
   it) and no PWA install; everything else is identical.
 

@@ -106,6 +106,18 @@ enum Screen {
     Game(usize),
 }
 
+#[derive(Default)]
+enum ScreenWake {
+    #[default]
+    Idle,
+    Requesting(u32),
+    Held(JsValue),
+}
+
+fn release_wake_lock(sentinel: JsValue) {
+    settle(call(&sentinel, "release", &[]), |_, _| {});
+}
+
 struct Hold {
     pointer: i32,
     kind: String,
@@ -151,7 +163,8 @@ struct App {
     round: Option<Round>,
     /// Bumped on every screen/round change; stale timers check it.
     epoch: u32,
-    wake: Option<JsValue>,
+    wake: ScreenWake,
+    wake_id: u32,
     sheet_open: bool,
     sheet_view: view::SheetView,
     reset_armed: bool,
@@ -259,7 +272,8 @@ pub fn start() -> Result<(), JsValue> {
         screen: Screen::Home,
         round: None,
         epoch: 0,
-        wake: None,
+        wake: ScreenWake::Idle,
+        wake_id: 0,
         sheet_open: false,
         sheet_view: view::SheetView::default(),
         reset_armed: false,
@@ -1677,24 +1691,45 @@ impl App {
         self.sync_audio_attr();
     }
 
+    fn wants_wake_lock(&self) -> bool {
+        !self.asleep && !self.doc.hidden() && matches!(self.screen, Screen::Game(_))
+    }
+
     fn wake(&mut self) {
-        let wl = get(&self.win.navigator().into(), "wakeLock");
-        if wl.is_undefined() || self.wake.is_some() {
+        if !self.wants_wake_lock() || !matches!(self.wake, ScreenWake::Idle) {
             return;
         }
-        settle(
-            call(&wl, "request", &[JsValue::from_str("screen")]),
-            |ok, v| {
-                if ok {
-                    with(|a| a.wake = Some(v));
+        let wl = get(&self.win.navigator().into(), "wakeLock");
+        let Some(request) = call(&wl, "request", &[JsValue::from_str("screen")])
+            .filter(|v| v.is_instance_of::<js_sys::Promise>())
+        else {
+            return;
+        };
+        self.wake_id = self.wake_id.wrapping_add(1);
+        let id = self.wake_id;
+        self.wake = ScreenWake::Requesting(id);
+        settle(Some(request), move |ok, v| {
+            let mut sentinel = ok.then_some(v);
+            with(|a| {
+                if matches!(a.wake, ScreenWake::Requesting(current) if current == id) {
+                    a.wake = if a.wants_wake_lock() {
+                        sentinel.take().map(ScreenWake::Held).unwrap_or_default()
+                    } else {
+                        ScreenWake::Idle
+                    };
                 }
-            },
-        );
+            });
+            // Going home or to sleep can invalidate this request while the
+            // browser is granting it. Release it, not the newer game's lock.
+            if let Some(stale) = sentinel {
+                release_wake_lock(stale);
+            }
+        });
     }
 
     fn unwake(&mut self) {
-        if let Some(s) = self.wake.take() {
-            settle(call(&s, "release", &[]), |_, _| {});
+        if let ScreenWake::Held(sentinel) = std::mem::take(&mut self.wake) {
+            release_wake_lock(sentinel);
         }
     }
 
@@ -2134,6 +2169,71 @@ mod tune_tests {
             let chip =
                 format!(r#"data-act="t:0:glow_wait:{v}" aria-pressed="true">{name}</button>"#);
             assert!(html.contains(&chip), "{chip}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod contrast_tests {
+    const PAGE: &str = include_str!("../../../web/app.html");
+
+    /// A colour token from one theme's CSS block, each channel 0 to 1.
+    fn token(theme: &str, name: &str) -> [f64; 3] {
+        let key = format!("--{name}: #");
+        let hex = &theme.split_once(&key).expect(name).1[..6];
+        [0, 2, 4].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap() as f64 / 255.0)
+    }
+
+    fn luminance(c: [f64; 3]) -> f64 {
+        let [r, g, b] = c.map(|v| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        });
+        0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /// WCAG 2 contrast of text, at `alpha`, over its background.
+    fn contrast(text: [f64; 3], alpha: f64, back: [f64; 3]) -> f64 {
+        let mixed = [0, 1, 2].map(|i| text[i] * alpha + back[i] * (1.0 - alpha));
+        let (a, b) = (luminance(mixed), luminance(back));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn text_colours_meet_wcag_aa_in_both_themes() {
+        let block = |start: &str| {
+            let css = PAGE.split_once(start).expect(start).1;
+            css.split_once('}').unwrap().0
+        };
+        // (text, opacity, background, needed): 3 is for large bold text.
+        let pairs = [
+            ("fg", 1.0, "wall-dot", 4.5),
+            ("fg", 0.74, "wall-dot", 4.5), // "Hear again"
+            ("fg-soft", 1.0, "wall-dot", 4.5),
+            ("fg-soft", 1.0, "sheet", 4.5),
+            ("fg-soft", 1.0, "chip", 4.5),
+            ("red-text", 1.0, "wall-dot", 3.0), // the "&" in the title
+            ("red-text", 1.0, "sheet", 4.5),
+            ("accent", 1.0, "sheet", 4.5),
+            ("accent", 1.0, "chip", 4.5),
+            ("sheet", 1.0, "accent", 4.5),
+            ("sheet-fg", 1.0, "chip", 4.5),
+            ("wall", 1.0, "fg", 4.5), // the "Hold" hint and the toast
+        ];
+        assert!(PAGE.contains(".status small { font-size: .75rem; opacity: .74; }"));
+        for start in [
+            ":root {",
+            r#":root:not([data-theme="light"]) {"#,
+            r#":root[data-theme="dark"] {"#,
+        ] {
+            let theme = block(start);
+            for (text, alpha, back, needed) in pairs {
+                let got = contrast(token(theme, text), alpha, token(theme, back));
+                assert!(got >= needed, "{start} {text} on {back}: {got:.2}");
+            }
         }
     }
 }
